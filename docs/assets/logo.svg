@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1024" height="1024" role="img" aria-labelledby="title">
+  <title id="title">AutoEffort</title>
+  <rect width="1254" height="1254" rx="254" fill="#0a151e"/>
+  <g id="mark">
+    <path fill="#00e9c6" d="M589 213h66q46 0 70 43l179 330q2 4-3 6l-164 41q-4 1-6-3L596 380Z"/>
+    <path fill="#00e9c6" d="M759 732q-3-5 2-7l136-61q38-16 60 20l152 284c19 36-2 67-41 67H962q-37 0-56-35Z"/>
+    <path fill="#ff974c" d="m425 737 563-150q7-2 2 4L464 850q-29 12-50-12Z"/>
+    <path fill="#60f2c8" d="M589 213h66q45 0 70 43L332 1006q-18 29-51 29H181c-35 0-55-34-38-66l384-715q24-41 62-41Z"/>
+  </g>
+</svg>

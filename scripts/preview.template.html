@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-__SCRIPT_HASH__'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/png" href="data:image/png;base64,__LOGO__">
+<meta name="description" content="Try AutoEffort for Claude Code. Preview reasoning levels, compare subagent plans and explore simulated usage with no model calls.">
+<title>AutoEffort · Interactive preview</title>
+<style>
+:root{color-scheme:dark;--ink:#f6f5ef;--muted:#adb5b2;--teal:#7de8c6;--tab:#233d37;--line:#37464b;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#10191d;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body:before{position:fixed;z-index:-1;content:"";inset:0;background:radial-gradient(ellipse 70% 65% at 20% -16%,#1c322b88,transparent 80%)}
+button,textarea{color:inherit;font:inherit}
+button{border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#252a28;cursor:pointer;transition:background .14s,border-color .14s,color .14s}
+button:hover{background:#313936;border-color:#65736e}
+button:active{transform:translateY(1px)}
+button:focus-visible,textarea:focus-visible,#screen:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1212px;margin:auto;padding:0 38px}
+header,.line,.brand,.tools,.keys,.samples,.result-head,footer{display:flex;align-items:center;gap:10px}
+header,.line,.result-head,footer{justify-content:space-between}
+header{border-bottom:1px solid #343936;height:78px}
+.brand{font-size:21px;font-weight:680;letter-spacing:-.6px}
+.brand img{border-radius:10px;outline:1px solid #42504e}
+.version{font:12px var(--mono);color:var(--muted);background:#222825;border:1px solid #363e3a;padding:4px 7px;border-radius:6px;letter-spacing:0}
+.tools{font-size:13px;gap:20px;color:var(--muted)}
+.tools button{font-size:13px;display:flex;align-items:center;gap:7px;color:var(--ink);background:none}
+.offline:before,.simulate:before{display:inline-block;content:"";width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--teal)}
+.lead{margin:36px 0 26px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,3.3vw,42px);letter-spacing:-1.5px;font-weight:620;line-height:1.12}
+.lead p{font-size:16px;color:#bfc7c3;margin-top:11px;line-height:1.55}
+.layout{display:grid;grid-template-columns:minmax(495px,1.13fr) minmax(356px,1fr);gap:22px;align-items:start}
+.surface{background:#172226;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 34px #090c0b22}
+.head{padding:16px 19px;border-bottom:1px solid var(--line)}
+.switch{display:flex;gap:4px;background:#101412;padding:4px;border-radius:9px}
+.switch button{font-size:13px;padding:7px 13px;border:none;background:transparent;color:#b8c1bb}
+.switch button:hover{background:#212a26}
+.switch button[aria-pressed=true]{color:var(--teal);background:var(--tab)}
+.simulate{font:12px var(--mono);color:#ffbe8a}
+.simulate:before{background:#ffbe8a}
+.terminal{background:#0c1418;padding:20px 22px 17px;container-type:inline-size}
+#screen{font:clamp(12px,3cqw,15px)/1.45 var(--mono);color:#e9ede8;min-height:27em;border-radius:5px;outline-offset:6px;white-space:pre;overflow-x:auto;cursor:default}
+.term-line{min-height:1.45em;width:fit-content;max-width:100%}
+.term-line[data-choice]{cursor:pointer}.term-line[data-choice]:hover{box-shadow:0 0 0 1px #7de8c68c}.keys{padding:13px 18px;gap:6px;justify-content:flex-start;flex-wrap:wrap;border-top:1px solid #303632}
+.keys button,.keys kbd{min-width:35px;font:14px var(--mono);padding:7px 10px;border-radius:6px}
+.keys button:hover{color:var(--teal)}
+.keys .action-key{font-size:12px;min-height:32px}
+.keys .gap{margin-left:auto}
+.info{font-size:12px;line-height:1.45;color:#aebbb4;border-top:1px solid #303632;padding:11px 18px}
+h2{font-size:21px;font-weight:600;letter-spacing:-.5px}
+.prompt{padding:24px 25px}
+.prompt p{font-size:14px;color:var(--muted);line-height:1.5;margin-top:8px}
+.samples{gap:6px;flex-wrap:wrap;margin:20px 0 11px}
+.samples button{font-size:12px;padding:7px 11px;color:#cbd3cf;border-radius:16px;background:transparent}
+.samples button:hover{border-color:#7a8983}
+.samples [aria-pressed=true]{border-color:#467568;color:var(--teal);background:var(--tab)}
+textarea{display:block;width:100%;min-height:136px;max-height:360px;height:158px;resize:vertical;font:14px/1.6 var(--mono);color:var(--ink);background:#0d161a;border:1px solid #3d4641;border-radius:10px;padding:15px}
+textarea::placeholder{color:#82918b}
+#test{display:flex;align-items:center;gap:10px;justify-content:center;width:100%;border:0;background:var(--teal);color:#0d3126;font-weight:670;margin:12px 0 0;padding:13px;font-size:15px}
+#test:hover{background:#a2f2d8}
+#test svg{width:17px;height:17px}
+.result{margin-top:23px;border-top:1px solid #353c38;padding-top:19px}
+.result-head{font:11px var(--mono);text-transform:uppercase;letter-spacing:1.2px;color:#9fb2a9}
+#route{margin-top:12px;font:600 19px/1.35 var(--mono);color:var(--teal);white-space:pre-wrap;overflow-wrap:anywhere}
+#reason{color:#c1ccc7;line-height:1.5;margin-top:6px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#compare{margin-top:16px;font-size:13px;background:#25362f;color:var(--teal);border-color:#476454}
+#compare:hover{background:#2f473d}
+#alternative{margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d5e8df;font:13px/1.65 var(--mono)}
+.badge{font-size:10px;color:#a1c8b8;letter-spacing:.25px;background:#22312a;padding:4px 7px;border-radius:5px}
+footer{padding:17px 0 24px;color:#98a59f;font-size:12px;line-height:1.55;align-items:baseline;gap:12px}
+footer code{font-family:var(--mono);white-space:nowrap}
+@media(max-width:1050px){.wrap{padding:0 24px}.layout{grid-template-columns:minmax(440px,1.1fr) minmax(340px,1fr);gap:16px}.prompt{padding:21px}.terminal{padding:16px}.keys button{padding:7px;min-width:32px}}
+@media(max-width:850px){.wrap{max-width:676px}.layout{grid-template-columns:minmax(0,1fr)}.lead{margin:28px 0 22px}#screen{min-height:0}.terminal{padding:19px}.keys{padding:12px}.head{padding:13px}header{height:67px}footer{flex-wrap:wrap}}
+@media(max-width:540px){.wrap{padding:0 13px}.offline{display:none}.brand{font-size:19px;gap:7px}.tools button{padding:7px 10px}.lead p{font-size:14px}.prompt{padding:17px}.keys button{padding:6px;min-width:28px}.keys{gap:5px}.keys .gap{margin-left:0}.head{gap:6px}.switch button{padding:6px 10px}.simulate{font-size:10px}textarea{font-size:13px}.terminal{padding:14px}.samples button{padding:7px 9px}.result-head{font-size:10px}.lead{margin:24px 0 18px}}
+@media(max-width:390px){.wrap{padding:0 10px}.brand{font-size:17px;gap:6px}.brand img{width:30px;height:30px}.tools button{font-size:12px;gap:4px}.head{flex-wrap:wrap}.simulate{font-size:10px}.keys button{min-height:34px}.switch button{padding:6px 8px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="brand">
+<img src="data:image/png;base64,__LOGO__" alt="" width="36" height="36">
+AutoEffort <span class="version">v__VERSION__</span>
+</div>
+<div class="tools"><span class="offline">Local preview</span><button id="reset"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8A7 7 0 1 1 5 15M2 3V8H7"/></svg>Reset demo</button></div>
+</header>
+<div class="lead">
+<h1>Try AutoEffort</h1>
+<p>Test a prompt with the plugin’s own rules. The terminal and usage figures are simulated.</p>
+</div>
+<main class="layout">
+<section class="surface" aria-label="Simulated terminal">
+<div class="line head">
+<div class="switch"><button id="menu" aria-pressed="true">Settings</button><button id="stats" aria-pressed="false">Statistics</button></div>
+<div class="simulate">Simulated usage</div>
+</div>
+<div class="terminal"><div id="screen" tabindex="0" aria-label="AutoEffort terminal. Navigate using the arrow keys and Enter." role="region" aria-live="polite">Loading the simulated session…<noscript> Open this file in a browser with JavaScript enabled to try the controls.</noscript></div></div>
+<div class="keys" aria-label="Keyboard controls">
+<button data-key="left" aria-label="Left">←</button>
+<button data-key="up" aria-label="Up">↑</button>
+<button data-key="down" aria-label="Down">↓</button>
+<button data-key="right" aria-label="Right">→</button>
+<button data-key="return" class="action-key">Enter</button>
+<button data-key="s" class="action-key" aria-label="Apply to this demo" title="Apply to this demo">S</button>
+<button data-key="esc" class="action-key">Esc</button>
+<button data-key="m" class="action-key gap" aria-label="Cycle model" title="Cycle model">M</button>
+<button data-key="p" class="action-key" aria-label="Live or preview sample" title="Live or preview sample">P</button>
+</div>
+<div class="info" id="tip" role="status">Press Enter to apply a setting or Esc to discard your edits.</div>
+</section>
+<section class="surface prompt" aria-labelledby="tester">
+<h2 id="tester">Test a request</h2>
+<p>Choose an example or paste a task list. The demo uses the Opus 5.5 profile and your applied settings.</p>
+<div class="samples" id="samples">
+<button data-prompt="0" aria-pressed="true">Mixed tasks</button>
+<button data-prompt="1" aria-pressed="false">Quick fix</button>
+<button data-prompt="2" aria-pressed="false">Debugging</button>
+<button data-prompt="3" aria-pressed="false">New site</button>
+</div>
+<textarea id="input" aria-label="Example request" spellcheck="false" autocomplete="off" maxlength="100000" placeholder="Describe a task or paste a list of changes…" rows="5"></textarea>
+<button id="test">Check effort <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 10H17M11 4L17 10L11 16"/></svg></button>
+<div class="result" aria-live="polite">
+<div class="result-head"><span>Recommendation</span><span class="badge">Local test</span></div>
+<div id="route"></div>
+<div id="reason"></div>
+<button id="compare" type="button" aria-expanded="false" aria-controls="alternative">Compare with Auto agents</button>
+<div id="alternative" hidden></div>
+</div>
+</section>
+</main>
+<footer><span>Runs locally in this page. Your test prompts stay in the browser. Reload to clear your edits.</span><code>/autoeffort test</code></footer>
+</div>
+<script type="module">
+__HOOK_CODE__
+;
+await (async function preview(){
+const el=id=>document.getElementById(id)
+const screen=el('screen'), input=el('input'), tip=el('tip')
+const samples=[
+'1. Fix a typo in the footer.\n2. Correct the spelling on the About page.\n3. Implement a major new feature for team billing.',
+'Change the button colour to teal.',
+'Investigate an intermittent race condition that causes payment records to disappear.',
+'Build a complete responsive website for a design studio with a project gallery and contact form.'
+]
+const presets=document.querySelectorAll('[data-prompt]')
+const keys=document.querySelectorAll('[data-key]')
+const palette={text:'#e4ebe6',inverseText:'#09271f',subtle:'#a1aea7',inactive:'#96a19b',suggestion:'#7de8c6',success:'#90dfa8',claude:'#f4a87d',warning:'#f2c687',error:'#ff9d92',remember:'#ceb4ff',permission:'#e5af8b',planMode:'#95d5ff',promptBorder:'#59615d'}
+const color=x=>palette[x]||x
+let hooks,host,openPane,statsView=false,work=Promise.resolve(),saved={},panelID='',width=52
+function later(fn){
+  work=work.then(fn).catch(error=>{
+    tip.textContent='Could not complete this action. '+error.message
+  })
+  return work
+}
+function textbox({children=[],color:fg,backgroundColor:bg,weight,bold,dimColor,inverse}){
+  const row=document.createElement('div')
+  row.className='term-line'
+  row.style.color=color(inverse?'inverseText':fg)||(dimColor?palette.subtle:palette.text)
+  if(bg||inverse) row.style.backgroundColor=color(inverse?fg||'suggestion':bg)
+  if(bold||weight==='semibold'||weight==='bold') row.style.fontWeight='bold'
+  for(const c of [].concat(children)) row.append(c)
+  return row
+}
+function box({children=[],flexDirection}){
+  const node=document.createElement('div')
+  if(flexDirection==='row'){node.style.display='flex'}
+  node.append(...[].concat(children))
+  return node
+}
+const pass=async()=>({})
+const call=(name,event,next=pass)=>hooks[name](host,event,next)
+const command=args=>call('command.run',{args,command:'autoeffort'})
+async function render(){
+  if(!openPane) return
+  const measured=screen.clientWidth||480
+  const cell=parseFloat(getComputedStyle(screen).fontSize)*.62
+  width=Math.max(24,Math.min(52,Math.floor(measured/cell)-1))
+  const paneEvent={component:'Pane',requestId:panelID,props:{isFocused:true,title:'AutoEffort',placement:'dock',bodyColumns:width,scroll:{bodyRows:20}}}
+  const tree=await call('pane',paneEvent)
+  screen.replaceChildren(tree)
+  statsView=/^‹ (?:Effort|Cost|Tokens|History|Workers) ›/.test(tree.textContent)
+  const rows=Array.from(tree.children)
+  const choices=rows.filter(row=>/^(?:  |› ).*(?:›|→|←|S|↵)\s*$/.test(row.textContent))
+  const cursor=choices.findIndex(row=>row.textContent.startsWith('› '))
+  if(!statsView && cursor!==-1) choices.forEach((row,i)=>{
+    row.setAttribute('data-choice','true')
+    const slider=row.textContent.includes('‹ ')
+    row.title=slider?'Click to select. Click the arrows or use ← and → to adjust.':'Select'
+    row.addEventListener('click',event=>{
+      const cell=event.offsetX/row.clientWidth * width
+      later(async()=>{
+        for(let d=0;d<Math.abs(i-cursor);d++)await send(i>cursor?'down':'up')
+        if(!slider)await send('return')
+        else if(cell>=row.textContent.indexOf('‹')-1)await send(cell<(row.textContent.indexOf('‹')+row.textContent.lastIndexOf('›'))/2?'left':'right')
+        else screen.focus({preventScroll:true})
+      })
+    })
+  })
+  if(statsView && rows[0]){
+    rows[0].setAttribute('data-choice','true')
+    rows[0].title='Previous or next page'
+    rows[0].addEventListener('click',e=>later(()=>send(e.offsetX<rows[0].clientWidth/2?'left':'right')))
+  }
+  el('stats').setAttribute('aria-pressed',String(statsView))
+  el('menu').setAttribute('aria-pressed',String(!statsView))
+  const workerPage=tree.textContent.startsWith('‹ Workers')
+  for (const btn of keys) {
+    if(btn.dataset.key==='s') btn.hidden=statsView
+    if(['p','m'].includes(btn.dataset.key)) btn.hidden=!statsView||workerPage
+  }
+}
+async function show(stats=false){
+  statsView=stats
+  await command(stats?'stats':'')
+  await render()
+  screen.focus({preventScroll:true})
+}
+async function check(){
+  const source=input.value.trim()
+  el('alternative').hidden=true
+  el('compare').setAttribute('aria-expanded','false')
+  el('compare').hidden=true
+  if(!source){
+    el('route').textContent='Enter a request'
+    el('reason').textContent='You can also select an example above.'
+    return
+  }
+  const result=(await command('test '+source)).text||''
+  const state=(await command('status')).text
+  const agentsOff=state.includes('Agents Off')
+  el('compare').hidden=!state.includes(' · On · ')
+  el('compare').textContent=agentsOff?'Compare with Auto agents':'Compare with agents off'
+  el('compare').dataset.mode=agentsOff?'auto':'off'
+  const lines=result.split('\n')
+  const parts=lines[0].split(' · ')
+  if(/^simulation$/i.test(parts[0])&&lines.length>1&&/workers?/i.test(parts[1])){
+    el('route').textContent=parts.slice(1).join(' · ')
+    el('reason').textContent=lines.slice(1).join('\n')
+  }else if(/^simulation$/i.test(parts[0])&&parts.length>=3){
+    const labels={xhigh:'Extra high',low:'Low',medium:'Medium',high:'High'}
+    const level=parts[2].toLowerCase()
+    el('route').textContent=(labels[level]?labels[level]+' effort':parts[2])
+    el('reason').textContent=[parts[1],parts.slice(3).join(' · '),...lines.slice(1)].filter(Boolean).join(' · ')
+  }else{
+    el('route').textContent=lines[0]
+    el('reason').textContent=lines.slice(1).join('\n')
+  }
+}
+async function compare(){
+  const area=el('alternative')
+  if(el('compare').hidden || !input.value.trim()) return
+  if(!area.hidden){
+    area.hidden=true
+    el('compare').setAttribute('aria-expanded','false')
+    return
+  }
+  const settings=(await command('status')).text
+  const mode=settings.match(/Agents (Auto|Off|Sequential|Review|Parallel)/)?.[1].toLowerCase()
+  if(!mode)return
+  const target=el('compare').dataset.mode
+  let result
+  try{
+    await command('agents '+target)
+    result=(await command('test '+input.value.trim())).text
+  }finally{
+    await command('agents '+mode)
+  }
+  const lines=result.split('\n')
+  const split=lines[0].split(' · ')
+  area.textContent=lines.length>1?lines.slice(1).join('\n'):'One session · '+gauge(split[2])+'\n'+split.slice(3).join(' · ')
+  area.hidden=false
+  el('compare').setAttribute('aria-expanded','true')
+}
+async function choose(index){
+  input.value=samples[index]
+  for (const b of presets) b.setAttribute('aria-pressed',String(+b.dataset.prompt===index))
+  await check()
+}
+async function send(key){
+  if(key==='esc'){
+    await show(false)
+    tip.textContent='Reopened settings with your last applied choices.'
+    return
+  }
+  await call('ui.key',{requestId:panelID,component:'Pane',key})
+  if(!openPane){
+    await check()
+    await show()
+    tip.textContent='Applied in this demo. The recommendation now uses your settings.'
+  }else{
+    await render()
+    const workers=screen.textContent.startsWith('‹ Workers')
+    tip.textContent=workers?'Use ↑ and ↓ to browse worker runs. Enter returns to settings.':statsView?'Use ← and → to browse. M changes model. P switches usage samples.':'Press Enter to apply a setting or Esc to discard your edits.'
+    screen.focus({preventScroll:true})
+  }
+}
+async function seed(){
+  const history=[
+    ['Fix typo in menu',330,1650],['Add a tooltip to the navbar',1450,3900],
+    ['Implement subscription webhooks',8700,38000],['Investigate a deadlock',18200,45000],
+    ['Correct spelling in the title',650,1900],['Update button spacing',1110,3450],
+    ['Build a new website',14900,65000],['Change the font size',800,3400],
+    ['Fix mobile navbar alignment',2160,6100],['Create a database migration',7100,31800],
+    ['Implement filter logic in the backend',5400,19400],['Fix the overlapping navbar',1870,6100]
+  ]
+  await command('agents sequential')
+  const batch=samples[0]
+  const mid='sample-agents'
+  const model='claude-opus-5-5'
+  const stage=async(id,worker,tokens,inputs)=>{
+    const usage={model,input_tokens:inputs,output_tokens:tokens,cache_read_input_tokens:4800,cache_creation_input_tokens:500}
+    const stream=call('turn.step',{model,turnId:id,agentId:worker,effort:'xhigh',index:0},async function*(){return {usage,turnId:id,index:0,answer:'',toolUses:[]}})
+    for await (const chunk of stream) {void chunk}
+    return usage
+  }
+  await call('prompt.submit',{text:batch,origin:{kind:'composer'}},async e=>e)
+  await call('turn.start',{text:batch,turnId:mid})
+  const parent=await stage(mid,undefined,870,2100)
+  for(const [i,group] of planWorkers(batch,'balanced','sequential').entries()){
+    const id='sample-worker-'+i
+    const prompt='[AE:'+group.key+'] Handle your assigned changes.'
+    await call('tool.call',{tool:'Agent',subagent_type:'general-purpose',tool_use_id:'task-'+i,prompt},async e=>{
+      await call('turn.start',{turnId:id,agentId:id,text:e.prompt})
+      const usage=await stage(id,id,group.key==='major'?21800:1050,group.key==='major'?35000:8300)
+      await call('turn.complete',{turnId:id,agentId:id,usage,answer:'',reason:'answer'})
+      return {result:'Simulated'}
+    })
+  }
+  await call('turn.complete',{turnId:mid,usage:parent,answer:'',reason:'answer',durationMs:98000})
+  await command('agents off')
+  await command('shadow')
+  let idx=0
+  for(const [text,tokens,count] of history){
+    if(idx===2)await command('on')
+    const turnId='demo-'+idx
+    const model=idx%4===0?'claude-sonnet-5-5':'claude-opus-5-5'
+    const usage={model,input_tokens:count,output_tokens:tokens,cache_read_input_tokens:idx*590,cache_creation_input_tokens:idx*117}
+    const request={model,turnId,effort:'xhigh',index:0}
+    await call('turn.start',{turnId,text})
+    const stream=call('turn.step',request,async function*(ev){return {usage,turnId,index:0,answer:'',toolUses:[]}})
+    for await (const chunk of stream) {void chunk}
+    await call('turn.complete',{turnId,usage,answer:'',reason:'answer',durationMs:Math.round(9500+tokens*3.3)})
+    idx++
+  }
+}
+async function initialize(){
+  hooks={}
+  saved={}
+  register((event,...args)=>{
+    const filter=args.length>1?args[0]:{}
+    const id=event==='ui.render'?(filter.component==='Pane'?'pane':'spinner'):event
+    hooks[id]=args.at(-1)
+    return {catch(){}}
+  })
+  host={
+    command:{register:async()=>({})},
+    store:{get:async key=>saved[key],set:async(key,value)=>{saved[key]=value;return {isSet:true}}},
+    ui:{
+      open:async spec=>{panelID=spec.id;openPane=true;return {isPlaced:true}},
+      close:async()=>{openPane=false;return {}},log:message=>{tip.textContent=String(message)},toast:()=>{},invalidate:()=>{},
+      resolve:()=>({Box:box,Text:textbox})
+    }
+  }
+  await call('session.start',{})
+  await seed()
+  await show()
+  await choose(0)
+  tip.textContent='Press Enter to apply a setting or Esc to discard your edits.'
+}
+document.addEventListener('keydown',e=>{
+  if(e.isComposing)return
+  if(e.target===input){
+    if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();return later(check)}
+    return
+  }
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.target?.tagName==='BUTTON'&&e.key==='Enter')return
+  const key=({ArrowDown:'down',ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right',Enter:'return',Escape:'esc',g:'g',s:'s',p:'p',m:'m'})[e.key]||(['s','g','p','m'].includes(e.key.toLowerCase())?e.key.toLowerCase():null)
+  if(!key)return
+  e.preventDefault()
+  return later(()=>send(key))
+})
+for(const b of keys) b.addEventListener('click',()=>later(()=>send(b.dataset.key)))
+for(const b of presets)b.addEventListener('click',()=>later(()=>choose(+b.dataset.prompt)))
+input.addEventListener('input',()=>{
+  el('compare').hidden=el('alternative').hidden=true
+  el('compare').setAttribute('aria-expanded','false')
+  for(const b of presets)b.setAttribute('aria-pressed','false')
+  el('route').textContent='Ready to check'
+  el('reason').textContent='Use Ctrl + Enter, ⌘ + Enter or the button above.'
+})
+el('test').addEventListener('click',()=>later(check))
+el('compare').addEventListener('click',()=>later(compare))
+el('menu').addEventListener('click',()=>later(()=>statsView?send('g'):screen.focus()))
+el('stats').addEventListener('click',()=>later(()=>statsView?screen.focus():send('g')))
+el('reset').addEventListener('click',()=>later(initialize))
+window.addEventListener('resize',()=>later(render))
+await initialize()
+})().catch(error=>{document.getElementById('screen').textContent='The preview could not load. '+error.message})
+</script>
+</body>
+</html>
