@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.1 · 2026-12-20
+
+- Fix a delegation stall where AutoEffort rejected a launch, treated the next attempt as a duplicate and blocked dependent work.
+- Allow project inspection and direct recovery for unfinished assignments when a local launch fails and no workers are active. Keep permission checks and refusals in force.
+- Report background workers separately and update usage when their completion arrives. Retain 0.9.0 settings and statistics on upgrade.
+
+## 0.9.0 · 2026-12-20
+
+- Persist Global, Project and Session counters and recent decisions across restarts. Reconcile concurrent updates and retry failed writes.
+- Count observed usage even with missing or numeric effort, unsupported models, Preview and Off. Distinguish unavailable reports from measured zero usage.
+- Add keyboard scope switching, saved dashboard options, scoped summaries and storage checks. Show Claude’s own session figures separately when available.
+- Add optional aggregate sharing for administrator-enrolled Linux accounts. Keep details private to each account.
+- Support direct server upgrades and rollback from 0.8.0. Tracking starts on upgrade because 0.8.0 saved no usage history.
+
 ## 0.8.0 · 2026-12-20
 
 First release prepared for a public Claude Code marketplace.

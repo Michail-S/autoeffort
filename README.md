@@ -10,6 +10,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#try-it">Examples</a> ·
+  <a href="#statistics">Statistics</a> ·
   <a href="#mixed-requests">Subagents</a> ·
   <a href="docs/guide.md">User guide</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
@@ -20,7 +21,7 @@
 
 <p align="center">
   <img src="docs/assets/controls.png" width="49%" alt="Settings demo with Balanced priority and Auto agents selected">
-  <img src="docs/assets/usage.png" width="49%" alt="Usage demo showing the effort distribution for eleven sample turns">
+  <img src="docs/assets/usage.png" width="49%" alt="Usage demo showing the effort distribution for thirteen sample turns">
 </p>
 
 *The panels above use simulated data. To try the controls without installing, download [the offline demo](docs/index.html) with GitHub’s Download raw file button and open it in a browser. Paste a checklist and select **Compare with Auto agents**. Your test prompts stay in the browser.*
@@ -49,7 +50,7 @@ Exit Claude Code and run `claude` as usual. You can do this from any project und
 /autoeffort status
 ```
 
-On a fresh install, expect `AutoEffort 0.8.0 · On · Balanced · Agents Off`. You’re ready to work.
+On a fresh install, expect `AutoEffort 0.9.1 · On · Balanced · Agents Off`. You’re ready to work.
 
 <details>
 <summary><strong>Already cloned the repo or downloaded the source ZIP?</strong></summary>
@@ -128,14 +129,33 @@ With agents **Off**, the most demanding detected task sets the effort for the wh
 
 Auto normally keeps a single project brief together, including a website with a list of required pages. Use **In order** for shared files, **Parallel** for independent work or **With review** for a final read-only pass. [See how each mode works](docs/guide.md#agents).
 
+If AutoEffort rejects a worker before it starts, the main session can take over unfinished work once no workers are active. Claude Code’s permissions still apply. An upgrade cannot restart a stopped request. [Resume a stalled task](docs/guide.md#resume-a-stalled-task).
+
 > [!TIP]
 > Start with **Balanced** and agents **Off**. Switch to **Auto** if you regularly combine unrelated changes. Each worker adds context and can increase total usage. Check `/autoeffort agents` and inspect the actual changes before relying on them.
+
+## Statistics
+
+Run **`/autoeffort stats`** after Claude finishes a real task. The panel opens on Global by default. Counts save automatically, even if you never open the menu. Reopen it to pick up work from other sessions.
+
+| Scope | What you see | Direct command |
+| --- | --- | --- |
+| **Global** | All tracked projects and conversations in this Claude installation | `/autoeffort stats global` |
+| **Project** | Sessions sharing Claude’s current project root | `/autoeffort stats project` |
+| **Session** | This conversation, including earlier runs resumed under the same ID | `/autoeffort stats session` |
+
+Press **T** to switch scope and **← →** to change pages. Press **C** to choose the opening scope, first page and which details to show. **S** saves your display for future sessions. Use **M** to filter by model and **P** to switch between all usage, Preview, Live and Off. For plain text try `/autoeffort summary global`.
+
+> [!IMPORTANT]
+> Tracking starts with **0.9.0**. Earlier versions kept counters in memory and lost them on exit. Simulations with `/autoeffort test` do not count. Run `/autoeffort doctor` to distinguish a missing usage report from a storage problem.
+
+If you start Claude under one Linux account, Global works across its projects with no extra setup. For different Linux accounts on one machine, follow the [optional sharing guide](docs/sharing.md). Review [what is counted and retained](docs/guide.md#statistics).
 
 ## Costs and privacy
 
 The **Cost** page estimates API spending from available token counts. Its adjustable comparison starts with an assumption of 50% more main output at the model ceiling. That percentage is a scenario input. Actual savings could be smaller, zero or negative. Use Claude Code’s `/usage` for account consumption.
 
-AutoEffort classifies prompts locally and stores preferences through Claude Code. Its recent decision history excludes prompt text. The model still receives the requests you submit, and delegated work sends relevant context to workers. The plugin adds no external analytics. [See the calculation](docs/guide.md#cost-estimates) and [security notes](SECURITY.md).
+AutoEffort classifies prompts locally and stores preferences, counters and recent decisions through Claude Code. It excludes prompt text, raw paths and session identifiers from these records. The model still receives the requests you submit, and delegated work sends relevant context to workers. The plugin adds no external analytics. [See the calculation](docs/guide.md#cost-estimates) and [security notes](SECURITY.md).
 
 ## Update or remove
 

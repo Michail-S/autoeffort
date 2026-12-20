@@ -97,7 +97,7 @@ AutoEffort <span class="version">v__VERSION__</span>
 <div class="switch"><button id="menu" aria-pressed="true">Settings</button><button id="stats" aria-pressed="false">Statistics</button></div>
 <div class="simulate">Simulated usage</div>
 </div>
-<div class="terminal"><div id="screen" tabindex="0" aria-label="AutoEffort terminal. Navigate using the arrow keys and Enter." role="region" aria-live="polite">Loading the simulated session…<noscript> Open this file in a browser with JavaScript enabled to try the controls.</noscript></div></div>
+<div class="terminal"><div id="screen" tabindex="0" aria-label="AutoEffort terminal. Navigate using the arrow keys and Enter." aria-describedby="tip" role="region" aria-live="polite">Loading the simulated session…<noscript> Open this file in a browser with JavaScript enabled to try the controls.</noscript></div></div>
 <div class="keys" aria-label="Keyboard controls">
 <button data-key="left" aria-label="Left">←</button>
 <button data-key="up" aria-label="Up">↑</button>
@@ -106,8 +106,10 @@ AutoEffort <span class="version">v__VERSION__</span>
 <button data-key="return" class="action-key">Enter</button>
 <button data-key="s" class="action-key" aria-label="Apply to this demo" title="Apply to this demo">S</button>
 <button data-key="esc" class="action-key">Esc</button>
-<button data-key="m" class="action-key gap" aria-label="Cycle model" title="Cycle model">M</button>
-<button data-key="p" class="action-key" aria-label="Live or preview sample" title="Live or preview sample">P</button>
+<button data-key="t" class="action-key gap" aria-label="Cycle Global, Project and Session" aria-keyshortcuts="T" title="Change scope">T</button>
+<button data-key="c" class="action-key" aria-label="Customize statistics" aria-keyshortcuts="C" title="Customize statistics">C</button>
+<button data-key="m" class="action-key" aria-label="Cycle model" aria-keyshortcuts="M" title="Cycle model">M</button>
+<button data-key="p" class="action-key" aria-label="Cycle all, live and preview samples" aria-keyshortcuts="P" title="Filter by routing mode">P</button>
 </div>
 <div class="info" id="tip" role="status">Press Enter to apply a setting or Esc to discard your edits.</div>
 </section>
@@ -149,7 +151,7 @@ const presets=document.querySelectorAll('[data-prompt]')
 const keys=document.querySelectorAll('[data-key]')
 const palette={text:'#e4ebe6',inverseText:'#09271f',subtle:'#a1aea7',inactive:'#96a19b',suggestion:'#7de8c6',success:'#90dfa8',claude:'#f4a87d',warning:'#f2c687',error:'#ff9d92',remember:'#ceb4ff',permission:'#e5af8b',planMode:'#95d5ff',promptBorder:'#59615d'}
 const color=x=>palette[x]||x
-let hooks,host,openPane,statsView=false,work=Promise.resolve(),saved={},panelID='',width=52
+let hooks,host,openPane,statsView=false,work=Promise.resolve(),panelID='',width=52
 function later(fn){
   work=work.then(fn).catch(error=>{
     tip.textContent='Could not complete this action. '+error.message
@@ -182,11 +184,12 @@ async function render(){
   const paneEvent={component:'Pane',requestId:panelID,props:{isFocused:true,title:'AutoEffort',placement:'dock',bodyColumns:width,scroll:{bodyRows:20}}}
   const tree=await call('pane',paneEvent)
   screen.replaceChildren(tree)
-  statsView=/^‹ (?:Effort|Cost|Tokens|History|Workers) ›/.test(tree.textContent)
+  const customizing=/^‹ Customize ›/.test(tree.textContent)
+  statsView=customizing||/^‹ (?:Effort|Cost|Tokens|History|Workers) ›/.test(tree.textContent)
   const rows=Array.from(tree.children)
   const choices=rows.filter(row=>/^(?:  |› ).*(?:›|→|←|S|↵)\s*$/.test(row.textContent))
   const cursor=choices.findIndex(row=>row.textContent.startsWith('› '))
-  if(!statsView && cursor!==-1) choices.forEach((row,i)=>{
+  if((!statsView||customizing) && cursor!==-1) choices.forEach((row,i)=>{
     row.setAttribute('data-choice','true')
     const slider=row.textContent.includes('‹ ')
     row.title=slider?'Click to select. Click the arrows or use ← and → to adjust.':'Select'
@@ -200,17 +203,17 @@ async function render(){
       })
     })
   })
-  if(statsView && rows[0]){
+  if(statsView && !customizing && rows[0]){
     rows[0].setAttribute('data-choice','true')
     rows[0].title='Previous or next page'
     rows[0].addEventListener('click',e=>later(()=>send(e.offsetX<rows[0].clientWidth/2?'left':'right')))
   }
   el('stats').setAttribute('aria-pressed',String(statsView))
   el('menu').setAttribute('aria-pressed',String(!statsView))
-  const workerPage=tree.textContent.startsWith('‹ Workers')
   for (const btn of keys) {
-    if(btn.dataset.key==='s') btn.hidden=statsView
-    if(['p','m'].includes(btn.dataset.key)) btn.hidden=!statsView||workerPage
+    if(btn.dataset.key==='s') btn.hidden=statsView&&!customizing
+    if(['t','c'].includes(btn.dataset.key)) btn.hidden=!statsView||customizing
+    if(['p','m'].includes(btn.dataset.key)) btn.hidden=!statsView||customizing
   }
 }
 async function show(stats=false){
@@ -294,11 +297,13 @@ async function send(key){
   }else{
     await render()
     const workers=screen.textContent.startsWith('‹ Workers')
-    tip.textContent=workers?'Use ↑ and ↓ to browse worker runs. Enter returns to settings.':statsView?'Use ← and → to browse. M changes model. P switches usage samples.':'Press Enter to apply a setting or Esc to discard your edits.'
+    if(!statsView) tip.textContent='Press Enter to apply a setting or Esc to discard your edits.'
+    else if(screen.textContent.startsWith('‹ Customize')) tip.textContent='Use ↑ and ↓ to select, ← and → to change, Enter to apply or S to save for this demo.'
+    else tip.textContent='T switches between Global, Project and Session. C customizes statistics. '+(workers?'Use ↑ and ↓ to browse worker runs.':'Use ← and → for pages, M for models and P for routing modes.')
     screen.focus({preventScroll:true})
   }
 }
-async function seed(){
+async function seed(session){
   const history=[
     ['Fix typo in menu',330,1650],['Add a tooltip to the navbar',1450,3900],
     ['Implement subscription webhooks',8700,38000],['Investigate a deadlock',18200,45000],
@@ -331,11 +336,13 @@ async function seed(){
     })
   }
   await call('turn.complete',{turnId:mid,usage:parent,answer:'',reason:'answer',durationMs:98000})
+  session.counts[session.index]++
   await command('agents off')
   await command('shadow')
   let idx=0
   for(const [text,tokens,count] of history){
     if(idx===2)await command('on')
+    session.index=idx===2?1:idx===3?2:0
     const turnId='demo-'+idx
     const model=idx%4===0?'claude-sonnet-5-5':'claude-opus-5-5'
     const usage={model,input_tokens:count,output_tokens:tokens,cache_read_input_tokens:idx*590,cache_creation_input_tokens:idx*117}
@@ -344,12 +351,31 @@ async function seed(){
     const stream=call('turn.step',request,async function*(ev){return {usage,turnId,index:0,answer:'',toolUses:[]}})
     for await (const chunk of stream) {void chunk}
     await call('turn.complete',{turnId,usage,answer:'',reason:'answer',durationMs:Math.round(9500+tokens*3.3)})
+    session.counts[session.index]++
     idx++
+  }
+}
+function demoStore(){
+  const records=new Map()
+  const copy=value=>value===undefined?value:JSON.parse(JSON.stringify(value))
+  return {
+    async get(key,options={}){
+      const saved=records.get(key)
+      const value=copy(saved?.value)
+      return options.isVersioned?{value,version:saved?.version??0}:value
+    },
+    async set(key,value,options={}){
+      const version=records.get(key)?.version??0
+      if(options.ifVersion!==undefined && options.ifVersion!==version) return {isSet:false,version}
+      records.set(key,{value:copy(value),version:version+1})
+      if(options.ifVersion!==undefined) return {isSet:true,version:version+1}
+    }
   }
 }
 async function initialize(){
   hooks={}
-  saved={}
+  const session={index:0,counts:[0,0,0]}
+  const root=async()=>session.index===1?'/sample/studio':'/sample/shop'
   register((event,...args)=>{
     const filter=args.length>1?args[0]:{}
     const id=event==='ui.render'?(filter.component==='Pane'?'pane':'spinner'):event
@@ -358,15 +384,17 @@ async function initialize(){
   })
   host={
     command:{register:async()=>({})},
-    store:{get:async key=>saved[key],set:async(key,value)=>{saved[key]=value;return {isSet:true}}},
+    store:demoStore(),
+    session:{id:async()=>'sample-session-'+session.index,root,cwd:root,turns:async()=>session.counts[session.index]},
+    clock:{now:async()=>Date.now()},
     ui:{
       open:async spec=>{panelID=spec.id;openPane=true;return {isPlaced:true}},
       close:async()=>{openPane=false;return {}},log:message=>{tip.textContent=String(message)},toast:()=>{},invalidate:()=>{},
       resolve:()=>({Box:box,Text:textbox})
     }
   }
-  await call('session.start',{})
-  await seed()
+  await call('session.start',{cwd:await root(),isInteractive:true})
+  await seed(session)
   await show()
   await choose(0)
   tip.textContent='Press Enter to apply a setting or Esc to discard your edits.'
@@ -379,7 +407,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.ctrlKey||e.metaKey||e.altKey)return
   if(e.target?.tagName==='BUTTON'&&e.key==='Enter')return
-  const key=({ArrowDown:'down',ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right',Enter:'return',Escape:'esc',g:'g',s:'s',p:'p',m:'m'})[e.key]||(['s','g','p','m'].includes(e.key.toLowerCase())?e.key.toLowerCase():null)
+  const key=({ArrowDown:'down',ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right',Enter:'return',Escape:'esc'})[e.key]||(/^[sgpmtc]$/i.test(e.key)?e.key.toLowerCase():null)
   if(!key)return
   e.preventDefault()
   return later(()=>send(key))

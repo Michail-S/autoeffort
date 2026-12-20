@@ -41,9 +41,10 @@ function mock() {
     }
   };
   const run = (name, e, res = {}) => hooks[name](api, e, async () => res);
-  const cmd = args => run('command.run', {
-    args
-  }).text;
+  const cmd = args => {
+    const response = run('command.run', { args });
+    return response?.then ? response.then(r => r.text) : response.text;
+  };
   const start = text => run('turn.start', {
     text,
     turnId: 't'
@@ -108,7 +109,7 @@ test('preview and register', async () => {
   assert.equal(await r.step(), 'xhigh');
   assert.equal((await r.finish()).text, 'ok');
   assert.match(r.cmd('why'), /Preview · Low effort/);
-  assert.match(r.cmd('summary'), /123 reported/);
+  assert.match(await r.cmd('summary'), /123 reported/);
 });
 
 test('isolation and failure escalation', async () => {
@@ -214,10 +215,10 @@ test('automatic startup, stats and simulation', async () => {
   await r.start('Fix a typo');
   assert.equal(await r.step(), 'low');
   await r.finish();
-  assert.match(r.cmd('summary'), /Live · 1 turn · 1 eligible request · 1 changed/);
+  assert.match(await r.cmd('summary'), /Live · 1 turn · 1 eligible request · 1 changed/);
   assert.match(r.cmd('history'), /Low/);
   r.cmd('clearstats');
-  assert.match(r.cmd('summary'), /Live · 0 turns/);
+  assert.match(await r.cmd('summary'), /Live · 0 turns/);
 });
 
 test('pane, isolated keys, save and restore', async () => {
@@ -289,7 +290,7 @@ test('bounded history, preview counters, quiet mode', async () => {
     assert.equal((await r.finish()).text, 'ok');
   }
   assert.equal(r.cmd('history').split('\n').length, 12);
-  assert.match(r.cmd('summary'), /12 would change/);
+  assert.match(await r.cmd('summary'), /12 would change/);
 });
 import { profile, targetFor, quote } from '../hooks/register.mjs';
 
@@ -404,7 +405,7 @@ test('live meter, keyboard graphs, scenario and model selection', async () => {
   });
   assert.match(draw(), /1 turn/);
   await key('down');
-  assert.match(draw(), /Live  ·  Sonnet/);
+  assert.match(draw(), /All modes  ·  Sonnet/);
   await key('right');
   assert.ok(draw().includes('$0.00500'));
   await key('up');
@@ -531,10 +532,14 @@ test('ordinary delegation and tools are unchanged by default and in preview', as
   }
 });
 
-test('coordinator delegates without tools and prevents duplicate or nested launches', async () => {
+test('coordinator can inspect the project and prevents duplicate or nested launches', async () => {
   const r = await readyTeam();
   assert.equal(await r.step(), 'medium');
-  for (const tool of ['Read', 'Bash', 'Write', 'Edit', 'Workflow', 'mcp__example__write']) assert.ok((await r.run('tool.call', {
+  for (const tool of ['Read', 'Bash', 'Grep', 'Glob']) {
+    const result = await r.run('tool.call', { tool, command: 'ls' }, { result: 'ok', isReadOnly: true });
+    assert.equal(result.result, 'ok');
+  }
+  for (const tool of ['Write', 'Edit', 'Workflow', 'mcp__example__write']) assert.ok((await r.run('tool.call', {
     tool
   })).deny);
   assert.ok((await r.run('tool.call', {
@@ -543,7 +548,7 @@ test('coordinator delegates without tools and prevents duplicate or nested launc
   })).deny);
   assert.ok((await r.run('tool.call', {
     ...mixedAgent('small'),
-    run_in_background: true
+    isolation: 'worktree'
   })).deny);
   const small = await simulateWorker(r, 'small', async (effort, id) => {
     assert.equal(effort, 'medium');
@@ -601,7 +606,7 @@ test('one missing-worker reminder, no completion claim', async () => {
   await r.step();
   assert.match((await r.run('classic.Stop', {})).block, /AE:small/);
   assert.equal((await r.run('classic.Stop', {})).block, undefined);
-  assert.match((await r.finish()).text, /could not verify delegation/);
+  assert.match((await r.finish()).text, /no successful main work tool/);
 });
 
 test('refusal does not force a retry', async () => {
@@ -794,6 +799,33 @@ test('test command reflects overrides and caps without consuming them', async ()
   assert.match(r.cmd('test ' + mixed), /Routing is off/);
 });
 
+for (const disallowed of [
+  { fork: true }, { resume: {} }, { isTeammate: true }, { workflow: {} },
+  { prompt: '[AE:major] Wrong group' }, { prompt: 'Missing all assignment identifiers' },
+  { subagentType: 'Explore' }
+]) test('incompatible launch is rejected before dispatch · ' + JSON.stringify(disallowed), async () => {
+  const r = await readyTeam('auto');
+  await r.step();
+  let started = false;
+  const result = await r.hooks['tool.call']({}, { ...mixedAgent('small'), tool_use_id: 'one' }, async e => {
+    const spawn = await r.hooks['agent.spawn']({}, {
+      tool_use_id: 'one',
+      prompt: e.prompt,
+      subagentType: 'general-purpose',
+      ...disallowed
+    }, async () => {
+      started = true;
+      return { agentId: 'worker' };
+    });
+    assert.ok(spawn.deny);
+    return { isError: true, result: spawn.deny };
+  });
+  assert.equal(started, false);
+  assert.equal(result.isError, true);
+  assert.match(r.cmd('agents'), /retryable/);
+  assert.equal(await r.step(), 'xhigh');
+});
+
 test('one real request per observed and unambiguous worker identity', async () => {
   const r = await readyTeam('auto');
   await r.step();
@@ -806,26 +838,6 @@ test('one real request per observed and unambiguous worker identity', async () =
       prompt: event.prompt,
       subagentType: 'general-purpose'
     };
-    for (const disallowed of [{
-      fork: true
-    }, {
-      background: true
-    }, {
-      resume: {}
-    }, {
-      isTeammate: true
-    }, {
-      workflow: {}
-    }, {
-      prompt: '[AE:small] No stamp'
-    }, {
-      subagentType: 'Explore'
-    }]) {
-      assert.ok((await r.run('agent.spawn', {
-        ...input,
-        ...disallowed
-      })).deny);
-    }
     const result = await r.run('agent.spawn', input, {
       agentId: 'approved'
     });
@@ -1022,7 +1034,7 @@ test('worker output is priced once and omitted from the main output scenario', a
   }
   await r.finish();
   assert.match(r.cmd('why'), /\$0\.060 est/);
-  assert.match(r.cmd('summary'), /\$0\.040 est/);
+  assert.match(await r.cmd('summary'), /\$0\.040 est/);
   const panel = {
     requestId: 'autoeffort-control'
   };
@@ -1201,22 +1213,22 @@ test('game modes and color edits are distinct from complete new builds', () => {
 
 test('diagnostics explain pass-through without including user text or custom model ids', async () => {
   const r = mock();
-  assert.match(r.cmd('doctor'), /No main request/);
+  assert.match(await r.cmd('doctor'), /No main request/);
   await r.start('Fix typo in private-file-439');
   await r.step({
     model: 'customer-internal-id'
   });
-  assert.match(r.cmd('doctor'), /outside the supported list/);
+  assert.match(await r.cmd('doctor'), /outside the supported list/);
   assert.doesNotMatch(r.cmd('doctor'), /private-file-439|customer-internal-id/);
   await r.step({
     effort: undefined
   });
-  assert.match(r.cmd('doctor'), /No supported effort/);
+  assert.match(await r.cmd('doctor'), /No supported effort/);
   await r.step();
-  assert.match(r.cmd('doctor'), /Opus 5\.5 · Low effort/);
+  assert.match(await r.cmd('doctor'), /Opus 5\.5 · Low effort/);
   await r.finish();
   r.cmd('clearstats');
-  assert.match(r.cmd('doctor'), /Usage cleared/);
+  assert.match(await r.cmd('doctor'), /Usage cleared/);
 });
 
 test('offline simulation accepts a pasted checklist and ignores slash commands', () => {
@@ -1261,10 +1273,10 @@ test('a failed preference read switches to preview and a failed write is reporte
   };
   await r.hooks['session.start'](api, {}, async () => ({}));
   assert.match(r.cmd('status'), /Preview/);
-  assert.match(r.cmd('doctor'), /Could not read/);
+  assert.match(await r.cmd('doctor'), /Could not read/);
   const res = await r.hooks['command.run'](api, {
     args: 'save'
   });
   assert.match(res.text, /Could not save/);
-  assert.match(r.cmd('doctor'), /Could not save/);
+  assert.match(await r.cmd('doctor'), /Could not save/);
 });

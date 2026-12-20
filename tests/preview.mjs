@@ -94,11 +94,12 @@ async function demo(t) {
   const url = 'data:text/javascript;base64,' + Buffer.from(script).toString('base64')
   await import(url + '#' + ++session)
   assert.match(get('screen').textContent, /AutoEffort/)
-  const press = key => buttons.key.find(b => b.dataset.key === key).click()
+  const button = key => buttons.key.find(b => b.dataset.key === key)
+  const press = key => button(key).click()
   const keyboard = (key, target = get('screen'), modifiers = {}) =>
     doc.events.keydown({ key, target, preventDefault() {}, ...modifiers })
   const rows = () => get('screen').children[0].children.map(row => row.textContent)
-  return { get, press, keyboard, rows, examples: buttons.prompt, browser }
+  return { get, button, press, keyboard, rows, examples: buttons.prompt, browser }
 }
 
 test('compare worker plans, apply Auto, cancel edits and reset the demo', async t => {
@@ -150,12 +151,46 @@ test('sample statistics support keyboard navigation, cost assumptions and narrow
   assert.ok(rows().some(row => row.startsWith('› ')))
 })
 
+test('the demo separates projects and resumed sessions and offers keyboard-only customization', async t => {
+  const { get, button, press, keyboard, rows } = await demo(t)
+  const check = (scope, count) => {
+    const text = rows().join('\n')
+    assert.ok(text.includes(scope), text)
+    assert.ok(text.includes(count + ' turns'), text)
+  }
+  assert.ok(button('t').hidden && button('c').hidden)
+  await keyboard('G')
+  assert.ok(!button('t').hidden && !button('c').hidden)
+  check('Global', 13)
+  await press('t')
+  check('Project', 12)
+  await keyboard('T')
+  check('Session', 11)
+  await keyboard('t')
+  check('Global', 13)
+  await keyboard('C')
+  assert.match(rows()[0], /Customize/)
+  assert.equal(get('stats').attributes['aria-pressed'], 'true')
+  assert.ok(!button('s').hidden && button('t').hidden)
+  await keyboard('Enter')
+  check('Global', 13)
+  await press('c')
+  await press('s')
+  assert.ok(button('s').hidden)
+  check('Global', 13)
+  await get('reset').click()
+  await get('stats').click()
+  check('Global', 13)
+})
+
 test('the text field keeps editing keys and clears stale comparisons', async t => {
   const { get, keyboard, rows } = await demo(t)
   const input = get('input')
   const before = rows()
   await keyboard('ArrowDown', input)
   await keyboard('s', input)
+  await keyboard('t', input)
+  await keyboard('c', input)
   await keyboard('Enter', input)
   assert.deepEqual(rows(), before)
   await get('compare').click()

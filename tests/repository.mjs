@@ -57,7 +57,7 @@ test('README examples use the same routing decisions as a fresh session', () => 
 })
 
 test('documentation files, anchors and local assets resolve inside the checkout', () => {
-  const files = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', 'docs/guide.md', 'docs/server.md', plugin + '/README.md']
+  const files = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', 'docs/guide.md', 'docs/server.md', 'docs/sharing.md', plugin + '/README.md']
   for (const file of files) {
     for (const [, href] of read(file).matchAll(/(?:\]\(|(?:href|src)=")([^)"\s]+)/g)) {
       if (href.startsWith('https://')) continue

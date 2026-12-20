@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_FILE = 'plugins/autoeffort/.claude-plugin/plugin.json'
-OLD_VERSION = '0.7.0'
+OLD_VERSION = '0.9.0'
 OLD_NAME = f'AutoEffort-{OLD_VERSION}.zip'
 
 
@@ -52,16 +52,25 @@ class TestInstaller(unittest.TestCase):
         self.src.chmod(0o600)
 
     def setup_old(self):
-        with zipfile.ZipFile(self.src) as archive:
+        path = os.environ.get('AUTOEFFORT_PREVIOUS_ZIP')
+        if path:
+            self.prior.write_bytes(Path(path).read_bytes())
+            self.assertEqual(self.installer['fingerprint'](self.prior)[-1], self.installer['PRIOR'][OLD_NAME])
+        with zipfile.ZipFile(self.prior if path else self.src) as archive:
             for name in self.installer['FILES']:
                 archive.extract(name, self.market)
+            self.helper.write_bytes(archive.read('__main__.py') if path else b'fixture rollback helper')
+        for marker in ('installed', 'registered'):
+            (self.base / marker).touch()
+        if path:
+            self.assertEqual(self.installer['release'](self.market), version_tuple(OLD_VERSION))
+            self.assertIn(self.installer['fingerprint'](self.helper)[-1], self.installer['OLD_HELPERS'])
+            self.assertIn(self.installer['tree_digest'](self.market), self.installer['ORIGINALS'])
+            return
         manifest = self.market / PLUGIN_FILE
         plugin = json.loads(manifest.read_bytes())
         plugin['version'] = OLD_VERSION
         manifest.write_text(json.dumps(plugin))
-        self.helper.write_bytes(b'fixture rollback helper')
-        for marker in ('installed', 'registered'):
-            (self.base / marker).touch()
         self.prior.write_bytes(b'fixture previous archive')
         prior_digest = self.installer['fingerprint'](self.prior)[-1]
         self.resources.enter_context(patch.dict(self.installer['PRIOR'], {OLD_NAME: prior_digest}))
@@ -109,7 +118,12 @@ class TestInstaller(unittest.TestCase):
 
     def test_upgrade_and_rollback(self):
         self.setup_old()
+        previous = self.installer['tree_digest'](self.market)
+        shutil.copytree(self.market, self.back)
         self.install()
+        self.assertFalse(list(self.base.glob('preserved-*')))
+        self.assertEqual(self.installer['tree_digest'](self.back), previous)
+        current = self.installer['tree_digest'](self.market)
         self.assertEqual(self.installer['release'](self.market), self.version)
         self.assertEqual(self.installer['release'](self.back), version_tuple(OLD_VERSION))
         self.assertFalse(self.prior.exists())
@@ -119,10 +133,25 @@ class TestInstaller(unittest.TestCase):
         self.install()
         self.assertEqual(self.installer['release'](self.back), version_tuple(OLD_VERSION))
         self.install(rollback=True)
+        self.assertEqual(self.installer['tree_digest'](self.market), previous)
+        self.assertEqual(self.installer['tree_digest'](self.back), current)
         self.assertEqual(self.installer['release'](self.market), version_tuple(OLD_VERSION))
         self.assertEqual(self.installer['release'](self.back), self.version)
         self.install(rollback=True)
         self.assertEqual(self.installer['release'](self.market), self.version)
+        self.assertEqual(self.installer['tree_digest'](self.market), current)
+        self.assertEqual(self.installer['tree_digest'](self.back), previous)
+
+    def test_modified_previous_zip_and_user_data_survive(self):
+        self.setup_old()
+        self.prior.write_bytes(b'modified archive')
+        data = self.home / '.claude' / 'user-data'
+        data.parent.mkdir()
+        data.write_bytes(b'persisted state')
+        self.install()
+        self.install(rollback=True)
+        self.assertEqual(self.prior.read_bytes(), b'modified archive')
+        self.assertEqual(data.read_bytes(), b'persisted state')
 
     def test_reinstall_after_rollback_keeps_one_backup(self):
         self.setup_old()

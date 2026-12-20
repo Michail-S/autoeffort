@@ -8,11 +8,15 @@ Include the release, Claude Code version, platform, installation method and a mi
 
 ## What the plugin can do
 
-AutoEffort reads submitted text to classify tasks, requests changes to the effort field, displays a terminal panel, stores preferences and observes task and usage events. With agents enabled it can append coordination instructions, modify worker prompts, restrict tools and request missing delegation. Those controls do not provide security isolation. Keep normal Claude Code permissions enabled and review worker edits.
+AutoEffort reads submitted text to classify tasks, requests changes to the effort field, displays a terminal panel, stores preferences and observes task and usage events. With agents enabled it can append coordination instructions, request foreground workers, modify worker prompts and restrict tools. If a worker fails to start, it can ask the main session to continue unfinished work once. Native permissions still apply. Those controls do not provide security isolation. Keep normal Claude Code permissions enabled and review worker edits.
 
-The plugin has no analytics endpoint. Its own session history holds decisions and counters without recording original prompts. Claude Code and your configured provider can still process or retain prompts, tool input, worker context and logs under their own settings.
+The plugin has no analytics endpoint. Local persistent statistics include numeric counters, recognized model labels, bounded decision history and non-secret fingerprints of project paths and session and turn IDs. Fingerprints allow matching and do not anonymize predictable paths. No prompt text, answers, raw identifiers or tool arguments are stored by AutoEffort. Treat the Claude configuration directory as private. Display filters change visibility only. Claude Code and your configured provider can still process or retain prompts, tool input, worker context and logs under their own settings.
 
 Review the [hook module](plugins/autoeffort/hooks/register.mjs) and the marketplace source before installation. Trust a release or a reviewed commit. Avoid enabling duplicate plugin copies.
+
+## Optional account sharing
+
+[Linux account sharing](docs/sharing.md) is disabled by default. Enabling it shares existing and future aggregate usage by model and routing mode with the designated local group. Each snapshot is associated with a Linux UID. The plugin reads the calling process's UID from `/proc/self/status` and checks provisioned files under `/var/lib/autoeffort`. Use a dedicated group and a root-owned directory. Never allow participants directory write access. Keep a single publishing configuration per UID. Snapshots are self-reported and may be stale, incomplete or edited by participants. Disabling publishing leaves the last snapshot in place.
 
 ## Optional server installer
 
