@@ -1,6 +1,16 @@
 # AutoEffort
 
-AutoEffort 0.9.1 chooses reasoning effort for Claude Code using local rules. It keeps the selected model and requests Low, Medium, High or Extra high on supported requests.
+AutoEffort 0.9.2 chooses reasoning effort for Claude Code using local rules. It keeps the selected model and requests Low, Medium, High or Extra high on supported requests.
+
+## Install
+
+For the public release, add the repository as a marketplace and run the following in Claude Code.
+
+```text
+/plugin install autoeffort@autoeffort-tools
+```
+
+The Linux server installer registers its own local marketplace. If you use that installer, skip the public installation.
 
 ## First steps
 

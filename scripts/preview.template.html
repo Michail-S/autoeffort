@@ -384,6 +384,7 @@ async function initialize(){
   })
   host={
     command:{register:async()=>({})},
+    tool:{list:async()=>[{name:'Agent',mcp:false}]},
     store:demoStore(),
     session:{id:async()=>'sample-session-'+session.index,root,cwd:root,turns:async()=>session.counts[session.index]},
     clock:{now:async()=>Date.now()},

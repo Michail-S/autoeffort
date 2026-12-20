@@ -627,7 +627,7 @@ function lateWorker(parent, team, job) {
     priced: job.priced || 0, amount: job.cost || 0, delta: metrics.map(k => countOf(values[k])) };
 }
 
-const version = '0.9.1';
+const version = '0.9.2';
 const pane = 'autoeffort-control';
 const fields = [
   ['Routing', 'mode', ['off', 'shadow', 'on']],
@@ -1977,7 +1977,7 @@ export function register(on) {
     if (team) {
       let tools;
       try {
-        tools = await $.tool?.list?.();
+        tools = await $.tool.list();
       } catch {
         tools = [];
       }
@@ -2234,7 +2234,7 @@ export function register(on) {
         if (next.signal?.aborted) t.blocked = true;
         if (!t.blocked && job.localDeny && job.state === 'retryable' && !job.id && !job.requests) {
           if (result.deny === undefined || result.deny === job.localDeny) {
-            if (recovering(t)) paint(a, 'Direct work available', () => $.ui?.invalidate?.('ui.render'));
+            if (recovering(t)) paint(a, 'Direct work available', () => $.ui.invalidate('ui.render'));
             return result.text?.includes(job.localDeny) ? result : toolContext(result, job.localDeny);
           }
         }

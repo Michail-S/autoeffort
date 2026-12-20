@@ -50,7 +50,7 @@ Exit Claude Code and run `claude` as usual. You can do this from any project und
 /autoeffort status
 ```
 
-On a fresh install, expect `AutoEffort 0.9.1 · On · Balanced · Agents Off`. You’re ready to work.
+On a fresh install, expect `AutoEffort 0.9.2 · On · Balanced · Agents Off`. You’re ready to work.
 
 <details>
 <summary><strong>Already cloned the repo or downloaded the source ZIP?</strong></summary>

@@ -14,11 +14,12 @@ python3 -m unittest discover -s tests
 python3 -I -S scripts/build_server.py
 ```
 
-If you have Claude Code installed, also run the native validators from the repository root.
+Before publishing, run the native checks from the repository root with Claude Code 2.1.353. The JavaScript tests alone cannot detect the hook syntax restrictions enforced by Claude Code.
 
 ```bash
 claude plugin validate ./plugins/autoeffort --strict
 claude plugin validate . --strict
+claude plugin test ./plugins/autoeffort
 ```
 
 Try local changes in a separate Claude Code profile without another copy enabled. Use `claude --plugin-dir ./plugins/autoeffort` from the repository root. Check `/autoeffort status`, the panel, a one-time override and `/autoeffort test`. Test delegation only in a disposable project where you can inspect every change. A real model run may incur charges.
@@ -39,4 +40,4 @@ Try local changes in a separate Claude Code profile without another copy enabled
 
 Add a regression test for a bug or an example and a counterexample for a routing change. Confirm worker planning preserves explicit opt-outs. Keep credential-like test strings fictitious. Check the README and the guide when changing commands. Include updated generated files, and leave `dist/` out of commits.
 
-CI runs on pushes and pull requests with read-only repository access. A manual validation workflow is available under **Actions**. It downloads a versioned Claude Code CLI from npm and validates the manifests without starting a model session.
+CI runs on pushes and pull requests with read-only repository access. The native validation workflow also runs on demand under **Actions**. It uses a pinned Claude Code CLI to check the repository and the extracted Linux release without starting a model session.

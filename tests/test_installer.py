@@ -14,7 +14,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_FILE = 'plugins/autoeffort/.claude-plugin/plugin.json'
-OLD_VERSION = '0.9.0'
+PREVIOUS_ZIP = os.environ.get('AUTOEFFORT_PREVIOUS_ZIP')
+OLD_VERSION = '0.9.1' if PREVIOUS_ZIP and Path(PREVIOUS_ZIP).name == 'AutoEffort-0.9.1.zip' else '0.9.0'
 OLD_NAME = f'AutoEffort-{OLD_VERSION}.zip'
 
 
@@ -52,7 +53,7 @@ class TestInstaller(unittest.TestCase):
         self.src.chmod(0o600)
 
     def setup_old(self):
-        path = os.environ.get('AUTOEFFORT_PREVIOUS_ZIP')
+        path = PREVIOUS_ZIP
         if path:
             self.prior.write_bytes(Path(path).read_bytes())
             self.assertEqual(self.installer['fingerprint'](self.prior)[-1], self.installer['PRIOR'][OLD_NAME])
@@ -184,15 +185,51 @@ class TestInstaller(unittest.TestCase):
 
     def test_failed_validation(self):
         self.setup_old()
+        current_tree = self.installer['tree_digest'](self.market)
+        helper = self.helper.read_bytes()
+        uploads = {path: path.read_bytes() for path in (self.src, self.prior)}
 
         def fail(*args):
             raise RuntimeError('validator refused')
 
         with self.assertRaises(RuntimeError):
             self.install(callback=fail)
-        self.assertTrue(self.src.exists())
-        self.assertTrue(self.prior.exists())
+        self.assertEqual(self.calls, ['validate'])
+        for path, contents in uploads.items():
+            self.assertEqual(path.read_bytes(), contents)
+        self.assertEqual(self.installer['tree_digest'](self.market), current_tree)
+        self.assertEqual(self.helper.read_bytes(), helper)
+        self.assertFalse(self.back.exists())
+        self.install()
+        self.assertEqual(self.installer['release'](self.market), self.version)
+        self.assertEqual(self.installer['tree_digest'](self.back), current_tree)
+        self.assertFalse(self.src.exists())
+        self.assertFalse(self.prior.exists())
+        self.install(rollback=True)
         self.assertEqual(self.installer['release'](self.market), version_tuple(OLD_VERSION))
+
+    def test_leftover_rejected_upload_is_cleaned_only_after_success(self):
+        self.setup_old()
+        rejected = self.home / 'AutoEffort-0.9.1.zip'
+        if rejected != self.prior:
+            rejected.write_bytes(b'previously rejected upload')
+            digest = self.installer['fingerprint'](rejected)[-1]
+            self.resources.enter_context(patch.dict(self.installer['PRIOR'], {rejected.name: digest}))
+        fingerprint = self.installer['fingerprint'](rejected)
+        renamed = self.home / 'renamed.zip'
+        shutil.copyfile(rejected, renamed)
+
+        def validate(op, *args):
+            self.assertEqual(op, 'validate')
+            self.assertEqual(self.installer['fingerprint'](rejected), fingerprint)
+            self.assertEqual(self.installer['release'](self.market), version_tuple(OLD_VERSION))
+
+        self.install(callback=validate)
+        self.assertEqual(self.calls, ['validate', 'validate'])
+        self.assertFalse(rejected.exists())
+        self.assertFalse(self.src.exists())
+        self.assertEqual(self.installer['fingerprint'](renamed)[-1], fingerprint[-1])
+        self.assertEqual(self.installer['release'](self.back), version_tuple(OLD_VERSION))
 
     def test_candidate_changed_during_validation(self):
         self.setup_old()

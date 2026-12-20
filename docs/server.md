@@ -8,7 +8,7 @@ Use this installer only for a trusted Linux account that already runs Claude Cod
 
 ## 1. Get the server build
 
-Use the dedicated `AutoEffort-0.9.1.zip` release asset if one is available. GitHub's **Download ZIP** and **Source code** archives contain the repository. They cannot run as the server installer.
+Use the dedicated `AutoEffort-0.9.2.zip` release asset if one is available. GitHub's **Download ZIP** and **Source code** archives contain the repository. They cannot run as the server installer.
 
 Alternatively, inspect a trusted checkout and build the archive in its repository root as an ordinary user. This requires Linux and Python 3.9 or newer, using only the standard library.
 
@@ -16,11 +16,11 @@ Alternatively, inspect a trusted checkout and build the archive in its repositor
 python3 -I -S scripts/build_server.py
 ```
 
-The command creates `dist/AutoEffort-0.9.1.zip` and a matching `.sha256` file. It prints the expected SHA-256 digest. Keep that digest on the trusted build machine. A digest from the same untrusted upload as the installer cannot establish its authenticity.
+The command creates `dist/AutoEffort-0.9.2.zip` and a matching `.sha256` file. It prints the expected SHA-256 digest. Keep that digest on the trusted build machine. A digest from the same untrusted upload as the installer cannot establish its authenticity.
 
 ## 2. Upload and verify
 
-Upload the original server ZIP to `/root/AutoEffort-0.9.1.zip` as a regular, root-owned file with no other writers. Use a private root login with `HOME=/root` and a trusted, current Claude Code installation on the login PATH. Keep using the same Claude configuration directory as before.
+Upload the original server ZIP to `/root/AutoEffort-0.9.2.zip` as a regular, root-owned file with no other writers. Use a private root login with `HOME=/root` and a trusted, current Claude Code installation on the login PATH. Keep using the same Claude configuration directory as before.
 
 In Bash, run the block below. Paste only the 64-character SHA-256 value from your trusted build or an independently verified release when prompted. Execution begins only after the checksum matches. Python starts the ZIP's code before its internal checks run, so do this on every upgrade.
 
@@ -28,19 +28,19 @@ In Bash, run the block below. Paste only the 64-character SHA-256 value from you
 cd /root &&
 read -r -p 'Expected SHA-256 digest > ' digest &&
 [[ $digest =~ ^[0-9A-Fa-f]{64}$ ]] &&
-printf '%s  AutoEffort-0.9.1.zip\n' "$digest" | /usr/bin/sha256sum -c - &&
-/usr/bin/python3 -I -S /root/AutoEffort-0.9.1.zip
+printf '%s  AutoEffort-0.9.2.zip\n' "$digest" | /usr/bin/sha256sum -c - &&
+/usr/bin/python3 -I -S /root/AutoEffort-0.9.2.zip
 ```
 
 The installer checks file types, permissions, ownership and archive entries. It stages files privately, runs Claude Code's plugin and marketplace validators, and switches the local marketplace under `/root/.autoeffort/market`. The first installation registers the local marketplace and installs the plugin. Updates reuse that registration. Uploading a file alone triggers nothing. No watcher or scheduler is added.
 
 ## 3. Check the installation
 
-Restart any running Claude Code sessions so they load the new files. Run `/autoeffort status` and confirm it shows version 0.9.1. If the command is missing, check that `autoeffort@autoeffort-private` is enabled in `/plugin`. Organization settings may restrict mod hooks.
+Restart any running Claude Code sessions so they load the new files. Run `/autoeffort status` and confirm it shows version 0.9.2. If the command is missing, check that `autoeffort@autoeffort-private` is enabled in `/plugin`. Organization settings may restrict mod hooks.
 
 If a task stopped on a worker error before upgrading, use `claude --resume` from the same project and select that conversation. Check `/autoeffort status`. The upgrade does not replay your prompt. To continue without AutoEffort delegation, run `/autoeffort agents off` in that session and send a new message asking Claude to check for any completed work and finish the remaining items directly. Existing Claude Code permissions still apply.
 
-The update keeps saved settings and statistics from 0.9.0. To verify the counters, use your next normal task. A real model turn can incur charges.
+If 0.9.1 stopped during hook validation, leave its original ZIP in place and run the 0.9.2 installer directly. The earlier failure happened before the release switch. A successful upgrade removes the verified 0.9.1 upload. The update keeps saved settings and statistics from 0.9.0. To verify the counters, use your next normal task. A real model turn can incur charges.
 
 1. Wait for Claude to finish. Run `/autoeffort stats session` and note the turn count.
 2. Exit, run `claude --resume` from the same directory and choose the same conversation. Run `/autoeffort stats session` again. The saved count should still be there.

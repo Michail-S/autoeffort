@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 · 2026-12-20
+
+- Fix two hook calls rejected by Claude Code 2.1.353 during installation. Keep the delegation recovery changes from 0.9.1.
+- Update directly from 0.9.0 after a failed 0.9.1 installation. Remove the unchanged 0.9.1 upload only after a successful update.
+- Validate the public and packaged plugin and marketplace with the pinned Claude Code CLI on pushes and pull requests.
+
 ## 0.9.1 · 2026-12-20
 
 - Fix a delegation stall where AutoEffort rejected a launch, treated the next attempt as a duplicate and blocked dependent work.

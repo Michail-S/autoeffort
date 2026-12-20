@@ -36,6 +36,7 @@ function mock() {
     };
   });
   const api = {
+    tool: { list: async () => [{ name: 'Agent', mcp: false }] },
     ui: {
       invalidate() {}
     }
@@ -82,6 +83,7 @@ function mock() {
     isError: true
   });
   return {
+    api,
     cmd,
     start,
     step,
@@ -461,7 +463,7 @@ const mixedAgent = key => ({
 async function readyTeam(mode = 'sequential', text = mixed) {
   const r = mock();
   r.cmd('agents ' + mode);
-  const event = await r.hooks['prompt.submit']({}, {
+  const event = await r.hooks['prompt.submit'](r.api, {
     text,
     context: ['app']
   }, e => e);
@@ -523,7 +525,7 @@ test('ordinary delegation and tools are unchanged by default and in preview', as
     const event = {
       text: mixed
     };
-    assert.equal(await r.hooks['prompt.submit']({}, event, e => e), event);
+    assert.equal(await r.hooks['prompt.submit'](r.api, event, e => e), event);
     await r.start(mixed);
     assert.equal(await r.run('tool.call', {
       tool: 'Edit'
@@ -959,7 +961,7 @@ test('queued, synthetic, dropped and rewritten prompts cannot lock the next turn
     const next = e => Object.keys(event).length ? e : {
       drop: 'cancelled'
     };
-    const submitted = await r.hooks['prompt.submit']({}, {
+    const submitted = await r.hooks['prompt.submit'](r.api, {
       text: mixed,
       ...event
     }, next);
@@ -971,7 +973,7 @@ test('queued, synthetic, dropped and rewritten prompts cannot lock the next turn
   }
   const r = mock();
   r.cmd('agents review');
-  await r.hooks['prompt.submit']({}, {
+  await r.hooks['prompt.submit'](r.api, {
     text: mixed
   }, e => ({
     ...e,
@@ -1243,7 +1245,7 @@ test('offline simulation accepts a pasted checklist and ignores slash commands',
 test('an exception during submission discards the pending worker plan', async () => {
   const r = mock();
   r.cmd('agents auto');
-  await assert.rejects(r.hooks['prompt.submit']({}, {
+  await assert.rejects(r.hooks['prompt.submit'](r.api, {
     text: mixed
   }, async () => {
     throw Error('Cancelled');

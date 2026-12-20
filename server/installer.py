@@ -12,8 +12,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = '0.9.1'
+VERSION = '0.9.2'
 PRIOR = {
+    'AutoEffort-0.9.1.zip': 'fe098a56c52e8f8d00b6b3129e9d08668b0ac48813fe3e664466f5a758be286f',
     'AutoEffort-0.9.0.zip': '15423be9cc30fecc8372d553878014e1f882c5e517adf30065b340b137632e88',
     'AutoEffort-0.8.0.zip': '84c4c4c84e09c6b4beeecb2aeb709da47524a254f70b99aa1439275b21079af9',
     'AutoEffort-0.7.0.zip': '6bea338e936491a70d497326730ee794bc522de341041d72207296929ccd27c1',
@@ -136,6 +137,7 @@ def unpack(archive, dest, data=None):
 
 
 ORIGINALS = {
+    '88a0160be0c8892f13406e73f44f3a87dee6115903faf56a175bcd68951131a7',
     '891bb53c601afa5e736bad40ce04e076ebf19de97ec965a5d56e91b84cb0b8f1',
     '1a1c150d79942ba04bc1a843969fe72d4546e4b66a68145f8040f43876f2c5e3',
     'e175cc7b31e58d63dcb529dc8a1cf1d8f3f8b0a466779a0007281dd123bf9f12',
@@ -146,6 +148,7 @@ ORIGINALS = {
     '0cfe7df951059caea73b333e5593459cbfab60cd0f6c88868bc6159d0f86ffaf',
 }
 OLD_HELPERS = {
+    '9b0700c826214f8f30cd4c10c54931132dda316219023f55e6c13914bdbc95d1',
     'aea93336a6bf8733b8083b16ea79baec112dd6e198c03daa251adf8da3c7e2da',
     'fee3be7bd44264de94138e3aa6d349b36bc891302fac87f09173377891ba027a',
     '2112fcf3dd03b22f2d289c21b00ff6270bba1df10ca7088e8b6753e99292de8f',
