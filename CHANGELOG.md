@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.3 · 2026-12-20
+
+- Schedule visible Claude Code Agent requests for clear, eligible tasks when delegation is enabled. Keep normal permission checks in place.
+- Record a worker’s result before handing control back to Claude Code so a fast reply can release the next group.
+- Show worker starts, replies and the last saved run after resuming a conversation. Flag implementation replies without observed work.
+- Ask Claude to check outstanding items when a direct edit may cover only part of a mixed request.
+
 ## 0.9.2 · 2026-12-20
 
 - Fix two hook calls rejected by Claude Code 2.1.353 during installation. Keep the delegation recovery changes from 0.9.1.

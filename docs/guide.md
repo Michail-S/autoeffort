@@ -42,14 +42,23 @@ The spinner shows what AutoEffort requested. Claude’s own effort picker shows 
 
 ## Agents
 
-**Off** is the default. It leaves Claude Code’s native delegation decisions alone. AutoEffort only adds a coordinator when routing is On, delegation is enabled and it has a matching plan for the submitted prompt.
+**Off** is the default and leaves Claude Code’s own delegation choices alone. To enable automatic routing and keep it across restarts, run these commands separately.
+
+```text
+/autoeffort on
+/autoeffort agents auto
+/autoeffort save
+/autoeffort status
+```
+
+Check for **On** and **Agents Auto**. A mode change without `save` lasts for the current session.
 
 | Menu setting | Command | Behavior |
 | --- | --- | --- |
 | Off | `/autoeffort agents off` | No additional orchestration |
 | Auto | `/autoeffort agents auto` | Split different levels of work when a group warrants at least High. Otherwise keep one session. |
 | In order | `/autoeffort agents sequential` | Delegate eligible groups one at a time, including a single group |
-| Parallel | `/autoeffort agents parallel` | Permit concurrent groups where independent. Repeated filenames and dependency cues trigger sequential work. |
+| Parallel | `/autoeffort agents parallel` | Schedule concurrent groups only when they name distinct files and appear independent. Uncertain work runs in order. |
 | With review | `/autoeffort agents review` | Run sequentially, then ask a High worker to review the combined result using read and search tools |
 
 ### Example
@@ -62,24 +71,27 @@ The spinner shows what AutoEffort requested. Claude’s own effort picker shows 
 
 With Auto and Balanced on Opus 5.5, the expected plan is a Medium coordinator, a Medium worker for items 1 and 2, and an Extra high worker for item 3. The quick-fix worker can use Low in Save credits. A new site and a list of its required pages usually stay together. State explicitly when a task belongs to a separate project. Detected positions may differ from the visible numbering.
 
+### What starts a worker
+
+Send the actual checklist as a normal message. `/autoeffort test` previews a plan and never starts workers. For clear, actionable text, AutoEffort schedules visible **Agent** tool requests under Claude Code’s normal permissions. The **Requesting** message appears before Claude Code confirms a launch. Use `/autoeffort agents` to see how many workers actually started and returned. After resuming, the command can show the last saved worker run in this conversation.
+
+AutoEffort groups related items into up to three implementation groups and one optional reviewer. One or two groups use a Medium coordinator. Three or four use High. Use **In order** for shared files. The router cannot predict every file a worker will touch or isolate edits.
+
+Attachments, ambiguous assignments and requests with sensitive or conditional instructions can leave coordination to Claude. Plan mode and an unavailable native Agent tool prevent automatic implementation launches. Use “without subagents” to opt out for one request. Send a separate prompt after the current turn finishes. A mid-turn change can pause scheduling.
+
 ### Limits and verification
 
-The coordinator can inspect the project, plan, discover tools and ask for clarification. It requests fresh general-purpose workers through Claude Code’s Agent tool. If the tool list confirms Agent is unavailable, AutoEffort keeps the task in the main session. In Auto mode the main session can also take over if it starts implementation before a worker launches.
-
-There are at most three implementation groups and one reviewer. One or two total groups use a Medium coordinator, while three or four use High. AutoEffort checks worker identities and guards against duplicate or nested launches.
-
-If AutoEffort rejects a launch before the worker starts, it can allow one corrected attempt for that group. Once no workers are active, the main session can finish outstanding work directly. AutoEffort can issue one continuation reminder if Claude tries to stop with work pending. The next eligible main request uses the highest outstanding effort, subject to your one-time override and model limits. Permission denials, refusals and uncertain worker outcomes require attention. Recovery never grants permissions or guarantees completion.
-
-Check `/autoeffort agents` and the **Workers** page. **Background** means a worker is still running. Wait for its report before starting dependent work. If the session receives a late completion while the original record is available, the worker status and usage update. **Returned** means a worker answered. **Main session** means the main conversation took responsibility for the assignment. Verify actual changes and tests in both cases.
-
-Use In order if files might overlap. The router sees names in your request and cannot predict every file a worker will touch. It provides no filesystem isolation. Use “without subagents” to opt out of AutoEffort delegation on a request. Send a separate prompt after the previous turn finishes for predictable coordination. Commands, mid-turn submissions, synthetic notifications, dropped prompts and mismatched events can bypass coordination. Change settings between turns.
+- **Background** means a worker is running. Wait for its report before starting dependent work. A late completion can update the original record while the session can still receive it.
+- **Returned** means a worker answered. **Check for changes** flags missing item reports or an implementation reply with no observed direct edits. Shell commands alone can trigger this check even if they changed files. A tool call alone cannot prove which files changed or that tests passed.
+- If AutoEffort rejects a launch before it starts, it can allow one corrected attempt. When no workers are active, the main session can take over outstanding work. A direct edit does not establish that every group was covered.
+- AutoEffort asks Claude to check the original list against worker results and can issue one follow-up reminder for missing work. It respects outstanding questions, refusals, permissions and interruptions. This check cannot guarantee completion. Inspect the diff and test results before relying on the work.
 
 ### Resume a stalled task
 
 Upgrading does not replay an earlier request. If Claude stopped before completing your task, follow these steps.
 
 1. In the project directory, run `claude --resume` and choose the original conversation. Confirm the installed version with `/autoeffort status`.
-2. Check Claude’s active tasks and the **Workers** page. Wait for any running workers before repeating work.
+2. Run `/autoeffort agents` and check Claude’s active tasks. Wait for any running workers before repeating work.
 3. Run `/autoeffort agents off` to disable AutoEffort delegation for the session.
 4. Send “Inspect the current changes and worker results. Finish only the outstanding parts of my original request directly, without subagents. Verify the result and report any blockers.”
 
@@ -159,7 +171,7 @@ Type `/autoeffort` followed by one of the following arguments.
 - **The arrow keys move the prompt.** Press Ctrl+X then Tab to focus the pane. Use a current CLI on a wide enough terminal. The text commands also work without a pane.
 - **Missing statistics.** Check your version with `/autoeffort status`. Finish a regular task, reopen `/autoeffort stats global` and check `/autoeffort doctor`. Preview, Off and unrouted requests count. The `test` simulation does not.
 - **No visible change.** Run `/autoeffort doctor` after a regular task. Review `/effort`, the selected model and `/autoeffort why`. Preview and Off leave the incoming value unchanged.
-- **No workers.** Check the active mode, a possible opt-out, the plan from `test` and Agent availability. Auto skips many tasks deliberately. Inspect `/autoeffort agents` for interrupted or unverified groups.
+- **No workers.** Run `/autoeffort status` and `/autoeffort agents`. If Auto reports no split, try `/autoeffort agents sequential` for a single eligible group. Check that Claude Code offers Agent, plan mode is off and you sent a real request.
 - **Preferences were lost.** Run `/autoeffort save` and check the response. The mod starts in preview if it cannot read its store. Switching marketplaces can change the preference namespace.
 - **Two installations.** Disable one in `/plugin`. See [server upgrades](server.md) for the older local installer.
 

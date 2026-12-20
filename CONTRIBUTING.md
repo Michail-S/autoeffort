@@ -20,7 +20,10 @@ Before publishing, run the native checks from the repository root with Claude Co
 claude plugin validate ./plugins/autoeffort --strict
 claude plugin validate . --strict
 claude plugin test ./plugins/autoeffort
+python3 -I -S scripts/check_agents.py
 ```
+
+The agent check runs the real CLI in disposable projects with a local simulated model. It checks worker efforts, actual file writes, background reports, summary order, plan mode, denied writes, incomplete answers and saved statistics. It uses a temporary profile with no personal credentials.
 
 Try local changes in a separate Claude Code profile without another copy enabled. Use `claude --plugin-dir ./plugins/autoeffort` from the repository root. Check `/autoeffort status`, the panel, a one-time override and `/autoeffort test`. Test delegation only in a disposable project where you can inspect every change. A real model run may incur charges.
 

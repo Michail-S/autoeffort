@@ -15,8 +15,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_FILE = 'plugins/autoeffort/.claude-plugin/plugin.json'
 PREVIOUS_ZIP = os.environ.get('AUTOEFFORT_PREVIOUS_ZIP')
-OLD_VERSION = '0.9.1' if PREVIOUS_ZIP and Path(PREVIOUS_ZIP).name == 'AutoEffort-0.9.1.zip' else '0.9.0'
-OLD_NAME = f'AutoEffort-{OLD_VERSION}.zip'
+OLD_NAME = Path(PREVIOUS_ZIP).name if PREVIOUS_ZIP else 'AutoEffort-0.9.2.zip'
+OLD_VERSION = Path(OLD_NAME).stem.removeprefix('AutoEffort-')
 
 
 def version_tuple(version):
@@ -28,6 +28,8 @@ class TestInstaller(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.installer = runpy.run_path(str(ROOT / 'server/installer.py'))
+        if OLD_NAME not in cls.installer['PRIOR'] or version_tuple(OLD_VERSION) < (0, 3, 0):
+            raise ValueError('Expected a known server installer with its original file name')
         cls.builder = runpy.run_path(str(ROOT / 'scripts/build_server.py'))
         cls.name, cls.archive = cls.builder['package']()
         cls.version = version_tuple(cls.installer['VERSION'])
@@ -60,12 +62,14 @@ class TestInstaller(unittest.TestCase):
         with zipfile.ZipFile(self.prior if path else self.src) as archive:
             for name in self.installer['FILES']:
                 archive.extract(name, self.market)
-            self.helper.write_bytes(archive.read('__main__.py') if path else b'fixture rollback helper')
+            if version_tuple(OLD_VERSION) >= (0, 4, 1):
+                self.helper.write_bytes(archive.read('__main__.py') if path else b'fixture rollback helper')
         for marker in ('installed', 'registered'):
             (self.base / marker).touch()
         if path:
             self.assertEqual(self.installer['release'](self.market), version_tuple(OLD_VERSION))
-            self.assertIn(self.installer['fingerprint'](self.helper)[-1], self.installer['OLD_HELPERS'])
+            if self.helper.exists():
+                self.assertIn(self.installer['fingerprint'](self.helper)[-1], self.installer['OLD_HELPERS'])
             self.assertIn(self.installer['tree_digest'](self.market), self.installer['ORIGINALS'])
             return
         manifest = self.market / PLUGIN_FILE
@@ -186,7 +190,7 @@ class TestInstaller(unittest.TestCase):
     def test_failed_validation(self):
         self.setup_old()
         current_tree = self.installer['tree_digest'](self.market)
-        helper = self.helper.read_bytes()
+        helper = self.helper.read_bytes() if self.helper.exists() else None
         uploads = {path: path.read_bytes() for path in (self.src, self.prior)}
 
         def fail(*args):
@@ -198,7 +202,7 @@ class TestInstaller(unittest.TestCase):
         for path, contents in uploads.items():
             self.assertEqual(path.read_bytes(), contents)
         self.assertEqual(self.installer['tree_digest'](self.market), current_tree)
-        self.assertEqual(self.helper.read_bytes(), helper)
+        self.assertEqual(self.helper.read_bytes() if self.helper.exists() else None, helper)
         self.assertFalse(self.back.exists())
         self.install()
         self.assertEqual(self.installer['release'](self.market), self.version)

@@ -8,7 +8,9 @@ Include the release, Claude Code version, platform, installation method and a mi
 
 ## What the plugin can do
 
-AutoEffort reads submitted text to classify tasks, requests changes to the effort field, displays a terminal panel, stores preferences and observes task and usage events. With agents enabled it can append coordination instructions, request foreground workers, modify worker prompts and restrict tools. If a worker fails to start, it can ask the main session to continue unfinished work once. Native permissions still apply. Those controls do not provide security isolation. Keep normal Claude Code permissions enabled and review worker edits.
+AutoEffort reads submitted text to classify tasks, requests effort changes, displays a terminal panel, stores preferences and observes task and usage events. Enabling delegation lets AutoEffort request visible native Agent calls for eligible work before the main model answers. It can supply worker prompts, limit tools and ask the main session to check unfinished work. Claude Code’s permissions still apply. Keep them enabled and verify changes before deployment.
+
+Workers receive assigned text and shared context. A reviewer can receive the full original request. The router cannot reliably detect or redact credentials, enforce file isolation or verify that every item was completed. Keep secrets out of prompts and avoid delegation for work that must stay in a single context.
 
 The plugin has no analytics endpoint. Local persistent statistics include numeric counters, recognized model labels, bounded decision history and non-secret fingerprints of project paths and session and turn IDs. Fingerprints allow matching and do not anonymize predictable paths. No prompt text, answers, raw identifiers or tool arguments are stored by AutoEffort. Treat the Claude configuration directory as private. Display filters change visibility only. Claude Code and your configured provider can still process or retain prompts, tool input, worker context and logs under their own settings.
 

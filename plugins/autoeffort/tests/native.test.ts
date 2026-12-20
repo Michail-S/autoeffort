@@ -2,7 +2,7 @@ import { test, expect } from 'claude-code/testing'
 
 test('the module answers its status command', async $ => {
   const result = await $.command.run({ command: 'autoeffort', args: 'status' })
-  expect(result.text).toContain('AutoEffort 0.9.2')
+  expect(result.text).toContain('AutoEffort 0.9.3')
 })
 
 const text = 'Fix the broken navbar in ui/app.ts\nThen implement a major feature in ui/app.ts'

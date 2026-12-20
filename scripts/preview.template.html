@@ -104,12 +104,12 @@ AutoEffort <span class="version">v__VERSION__</span>
 <button data-key="down" aria-label="Down">↓</button>
 <button data-key="right" aria-label="Right">→</button>
 <button data-key="return" class="action-key">Enter</button>
-<button data-key="s" class="action-key" aria-label="Apply to this demo" title="Apply to this demo">S</button>
+<button data-key="s" class="action-key" aria-label="Save for this demo" aria-keyshortcuts="S" title="Save for this demo">S</button>
 <button data-key="esc" class="action-key">Esc</button>
 <button data-key="t" class="action-key gap" aria-label="Cycle Global, Project and Session" aria-keyshortcuts="T" title="Change scope">T</button>
 <button data-key="c" class="action-key" aria-label="Customize statistics" aria-keyshortcuts="C" title="Customize statistics">C</button>
 <button data-key="m" class="action-key" aria-label="Cycle model" aria-keyshortcuts="M" title="Cycle model">M</button>
-<button data-key="p" class="action-key" aria-label="Cycle all, live and preview samples" aria-keyshortcuts="P" title="Filter by routing mode">P</button>
+<button data-key="p" class="action-key" aria-label="Cycle all, preview, live and off samples" aria-keyshortcuts="P" title="Filter by routing mode">P</button>
 </div>
 <div class="info" id="tip" role="status">Press Enter to apply a setting or Esc to discard your edits.</div>
 </section>
@@ -212,8 +212,12 @@ async function render(){
   el('menu').setAttribute('aria-pressed',String(!statsView))
   for (const btn of keys) {
     if(btn.dataset.key==='s') btn.hidden=statsView&&!customizing
-    if(['t','c'].includes(btn.dataset.key)) btn.hidden=!statsView||customizing
-    if(['p','m'].includes(btn.dataset.key)) btn.hidden=!statsView||customizing
+    if(btn.dataset.key==='c'){
+      btn.hidden=!statsView
+      btn.title=customizing?'Cancel customization':'Customize statistics'
+      btn.setAttribute('aria-label',btn.title)
+    }
+    if(['t','p','m'].includes(btn.dataset.key)) btn.hidden=!statsView||customizing
   }
 }
 async function show(stats=false){
@@ -235,7 +239,7 @@ async function check(){
   const result=(await command('test '+source)).text||''
   const state=(await command('status')).text
   const agentsOff=state.includes('Agents Off')
-  el('compare').hidden=!state.includes(' · On · ')
+  el('compare').hidden=!state.includes(' · On · ')||!result.startsWith('Simulation · ')
   el('compare').textContent=agentsOff?'Compare with Auto agents':'Compare with agents off'
   el('compare').dataset.mode=agentsOff?'auto':'off'
   const lines=result.split('\n')
@@ -284,6 +288,7 @@ async function choose(index){
   await check()
 }
 async function send(key){
+  if(key==='esc'&&screen.textContent.startsWith('‹ Customize')) key='c'
   if(key==='esc'){
     await show(false)
     tip.textContent='Reopened settings with your last applied choices.'
@@ -298,7 +303,7 @@ async function send(key){
     await render()
     const workers=screen.textContent.startsWith('‹ Workers')
     if(!statsView) tip.textContent='Press Enter to apply a setting or Esc to discard your edits.'
-    else if(screen.textContent.startsWith('‹ Customize')) tip.textContent='Use ↑ and ↓ to select, ← and → to change, Enter to apply or S to save for this demo.'
+    else if(screen.textContent.startsWith('‹ Customize')) tip.textContent='↑ and ↓ select, ← and → change. Enter applies, S saves for this demo and C cancels.'
     else tip.textContent='T switches between Global, Project and Session. C customizes statistics. '+(workers?'Use ↑ and ↓ to browse worker runs.':'Use ← and → for pages, M for models and P for routing modes.')
     screen.focus({preventScroll:true})
   }

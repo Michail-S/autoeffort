@@ -179,6 +179,7 @@ for (const attempts of [1, 2]) test('direct work is available after ' + attempts
   assert.equal(await run.step(), 'xhigh')
   assert.equal((await run.edit()).result, 'edited')
   assert.deepEqual(run.edits, ['main'])
+  assert.match((await run.stop()).block, /Reconcile every original request/)
   assert.equal((await run.stop()).block, undefined)
   await run.complete()
   assert.doesNotMatch(await run.command('agents'), /· returned/)
@@ -293,12 +294,13 @@ test('a pending launch keeps its group reserved only until the tool returns', as
   await verifyBoth(run)
 })
 
-test('the initial successful work command is never requested again by Stop', async () => {
+test('a work command triggers one coverage check and is never requested again by Stop', async () => {
   const run = await start()
   const result = await run.call('Bash', { command: 'npm run format' }, async () => ({
     ref: 1, result: { stdout: 'formatted files' }, context: ['Earlier check']
   }))
   assert.equal(result.context[0], 'Earlier check')
+  assert.match((await run.stop()).block, /Reconcile every original request/)
   assert.equal((await run.stop()).block, undefined)
   assert.ok((await run.worker('routine')).deny)
   assert.equal(await run.step(), 'xhigh')
@@ -385,5 +387,187 @@ test('requesting the dependent after a local refusal opens a direct path instead
   assert.equal(run.tools.length, 1)
   assert.equal(await run.step(), 'xhigh')
   assert.equal((await run.edit()).result, 'edited')
+  assert.match((await run.stop()).block, /Reconcile every original request/)
+  assert.equal((await run.stop()).block, undefined)
+})
+
+async function scheduled(prompt = text, mode = 'parallel', options = {}) {
+  const run = await start({ loadOnly: true, available: options.available })
+  if (!options.legacy) run.host.state = { get: async () => ({ value: options.permission || 'default' }) }
+  await run.command('agents ' + mode)
+  const submission = { text: prompt, origin: { kind: 'composer' }, context: [], ...options.input }
+  await run.emit('prompt.submit', submission, async e => e)
+  await run.emit('turn.start', { ...main, text: options.transform || prompt })
+  return run
+}
+
+async function dispatch(run, index = 0) {
+  const chunks = []
+  const stream = run.emit('turn.step', { ...main, index, effort: 'xhigh', model, messageCount: 1 }, async function* () {
+    yield { kind: 'model' }
+    return { answer: 'answer', usage: { model, input_tokens: 21, output_tokens: 4 } }
+  })
+  for await (const chunk of stream) chunks.push(chunk)
+  const inputs = chunks.filter(c => c.kind === 'input').map(c => JSON.parse(c.json))
+  const calls = chunks.filter(c => c.kind === 'tool')
+  assert.equal(inputs.length, calls.length)
+  if (!inputs.length) assert.deepEqual(chunks, [{ kind: 'model' }])
+  else {
+    assert.equal(chunks.at(-1).stopReason, 'tool_use')
+    assert.ok(calls.every(c => c.name === 'Agent'))
+    assert.equal(new Set(calls.map(c => c.id)).size, calls.length)
+    assert.ok(inputs.every(c => c.subagent_type === 'general-purpose'))
+  }
+  return inputs.map(c => c.prompt)
+}
+
+test('Parallel schedules one worker with the complete unmodified brief and verification instructions', async () => {
+  const prompt = 'Fix a typo in `home.md` from "loggin" to "login".'
+  const run = await scheduled(prompt)
+  const calls = await dispatch(run)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0], /^\[AE:small\] Handle only the assigned items/)
+  assert.match(calls[0], /Verify each item/)
+  assert.ok(calls[0].endsWith(prompt))
+  assert.match(await run.command('agents'), /0\/1 workers started/)
+})
+
+test('only disjoint filenames qualify for simultaneous dispatch and scopes stay separate', async () => {
+  const run = await scheduled('Fix typo in footer.md\nImplement a major feature in api.ts')
+  const calls = await dispatch(run)
+  assert.equal(calls.length, 2)
+  assert.match(calls[0], /1\. Fix typo in footer\.md/)
+  assert.doesNotMatch(calls[0], /api\.ts/)
+  assert.match(calls[1], /2\. Implement a major feature in api\.ts/)
+  assert.doesNotMatch(calls[1], /footer\.md/)
+  assert.equal((await dispatch(await scheduled(text.replace('Then ', '')))).length, 1)
+  assert.equal((await dispatch(await scheduled('Fix a typo\nBuild a new website'))).length, 1)
+})
+
+test('review instructions are retained and the reviewer cannot edit', async () => {
+  const run = await scheduled('Implement a search filter in ui/routine.ts', 'review')
+  assert.equal((await dispatch(run)).length, 1)
+  await run.worker('routine')
+  const review = await dispatch(run, 1)
+  assert.equal(review.length, 1)
+  assert.match(review[0], /^\[AE:review\] Review the combined changes.*Read-only\./)
+  await run.call('Agent', { prompt: review[0] }, async event => {
+    const ids = { agentId: 'reader', turnId: 'review' }
+    await run.emit('turn.start', { ...ids, text: event.prompt })
+    assert.match((await run.edit(ids.agentId)).deny, /read-only/)
+    await run.complete(ids)
+    return { result: 'Done.' }
+  })
+})
+
+test('a single group with multiple changes requests per-item evidence and detects an omitted item', async () => {
+  const run = await scheduled('Fix typo in footer.md\nFix typo in header.md')
+  const calls = await dispatch(run)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0], /Report each numbered item/)
+  assert.match(calls[0], /1\. Fix typo in footer.md\n2\. Fix typo in header.md/)
+  await run.worker('small')
+  assert.match((await run.stop()).block, /check item coverage/)
+  assert.equal((await run.stop()).block, undefined)
+})
+
+test('a planner pass, user opt-outs and untrusted or ambiguous content never synthesize work', async () => {
+  for (const prompt of [
+    'I do not want agents, fix this bug', 'Do not call the Agent tool, fix a typo.',
+    'How would I implement a major feature?', 'Should we build a website?',
+    'Example prompt: Fix this typo.', 'Fix the typo only if I approve it.',
+    'Fix nothing. Do not edit the source.', 'Explain how to implement a search filter',
+    'Fix typo in doc.md\n> Build a website', 'Please fix a typo\n```\nImplement this\n```'
+  ]) assert.deepEqual(await dispatch(await scheduled(prompt)), [], prompt)
+  for (const options of [
+    { permission: 'plan' }, { permission: 'unknown-mode' }, { available: false }, { legacy: true }, { transform: 'Another prompt' },
+    { input: { attachments: [{}] } }, { input: { isMeta: true } }, { input: { origin: { kind: 'task-notification' } } }
+  ]) assert.deepEqual(await dispatch(await scheduled(text, 'parallel', options)), [])
+})
+
+test('Parallel does not surrender the plan to an unclassified Bash result', async () => {
+  const run = await scheduled(text, 'parallel', { legacy: true })
+  await run.step()
+  const result = await run.call('Bash', { command: 'ls && git status' }, async () => ({ result: 'ok' }))
+  assert.match(result.context[0], /Delegate only remaining work/)
+  assert.equal((await run.worker('routine')).result, 'Done.')
+  assert.equal((await run.worker('major')).result, 'Done.')
+  assert.match(await run.command('agents'), /2\/2 workers started · 2 returned/)
+})
+
+test('child completion publishes evidence before a downstream handler releases the parent', async () => {
+  const run = await start()
+  let release, completion
+  const downstream = new Promise(resolve => { release = resolve })
+  try {
+    await run.call('Agent', { prompt: '[AE:routine] Perform work' }, async event => {
+      const ids = { agentId: 'first', turnId: 'child' }
+      await run.emit('turn.start', { ...ids, text: event.prompt })
+      assert.equal(await run.step(ids), 'medium')
+      await run.edit(ids.agentId)
+      completion = run.emit('turn.complete', { ...ids, reason: 'answer', answer: 'Verified.' }, async () => downstream)
+      return { result: { status: 'completed', agentId: ids.agentId } }
+    })
+    assert.equal((await run.worker('major')).result, 'Done.')
+    assert.match(await run.command('agents'), /2\/2 workers started · 2 returned/)
+  } finally {
+    release({})
+    await completion
+  }
+})
+
+test('permission errors and requests for approval never trigger automatic continuation', async () => {
+  const run = await start()
+  await run.call('Read', {}, async () => ({ isError: true, text: "Claude requested permissions to read foo, but you haven't granted it yet." }))
+  assert.ok((await run.worker('routine')).deny)
+  assert.equal((await run.stop()).block, undefined)
+  const paused = await start()
+  assert.equal((await paused.emit('classic.Stop', { last_assistant_message: 'I need your permission to continue.' })).block, undefined)
+})
+
+test('a resumed session and a second open client see the last worker run', async () => {
+  const store = memoryStore()
+  const observer = await start({ store, loadOnly: true })
+  const sender = await start({ store })
+  await sender.worker('routine')
+  await sender.worker('major')
+  await sender.complete()
+  for (const reader of [observer, await start({ store, loadOnly: true })]) {
+    assert.match(await reader.command('agents'), /2\/2 started · 2 returned/)
+  }
+})
+
+test('clearstats protects pending usage and late reports after a session switch count once', async () => {
+  const store = memoryStore()
+  const run = await start({ store })
+  const { agentId } = (await run.worker('routine', { detached: true })).result
+  const ids = { agentId, turnId: 'late' }
+  await run.complete()
+  assert.match(await run.command('clearstats'), /worker is still active/)
+  run.host.session.id = async () => 'second'
+  await run.emit('session.load', { id: 'second' }, async () => ({ id: 'second' }))
+  await run.emit('turn.start', { ...ids, text: run.tools[0].prompt })
+  await run.step(ids)
+  await run.edit(agentId)
+  await run.complete(ids)
+  await run.complete(ids)
+  assert.doesNotMatch(await run.command('summary session'), /Workers ·/)
+  assert.match(await run.command('summary global'), /Workers · 21 input · 4 output tokens/)
+  const first = await start({ store, loadOnly: true })
+  assert.match(await first.command('summary session'), /Workers · 21 input · 4 output tokens/)
+})
+
+test('a shell command alone cannot prove that a worker implemented an assignment', async () => {
+  const run = await scheduled('Implement a search filter in ui/routine.ts')
+  const [prompt] = await dispatch(run)
+  await run.call('Agent', { prompt }, async event => {
+    const ids = { agentId: 'shell', turnId: 'worker' }
+    await run.emit('turn.start', { ...ids, text: event.prompt })
+    await run.step(ids)
+    await run.call('Bash', { agentId: ids.agentId, command: 'ls' }, async () => ({ result: 'ok' }))
+    await run.complete(ids)
+    return { result: 'Done.' }
+  })
+  assert.match((await run.stop()).block, /no direct edit observed/)
   assert.equal((await run.stop()).block, undefined)
 })

@@ -1,6 +1,6 @@
 # AutoEffort
 
-AutoEffort 0.9.2 chooses reasoning effort for Claude Code using local rules. It keeps the selected model and requests Low, Medium, High or Extra high on supported requests.
+AutoEffort 0.9.3 chooses reasoning effort for Claude Code using local rules. It keeps the selected model and requests Low, Medium, High or Extra high on supported requests.
 
 ## Install
 
@@ -36,7 +36,11 @@ Global automatically includes sessions and projects in this Claude configuration
 | Display | `quiet`, `brief`, `detail` |
 | Manage | `save`, `reset`, `clearstats` |
 
-The highest detected requirement usually sets the level for the whole turn. Switch to `agents auto` to split independent quick fixes from major features. Explicit worker modes can increase usage. A worker marked returned still needs its results checked. Review restrictions and file overlap detection provide workflow guidance only.
+## Using workers
+
+Run `/autoeffort on`, `/autoeffort agents auto` and `/autoeffort save` separately to enable mixed-effort delegation for future sessions. Use `/autoeffort agents sequential` to delegate even one eligible group or `/autoeffort agents review` to add a read-only review. Extra workers can increase usage.
+
+Send a clear task as a normal message. The `test` command previews only. Automatic scheduling requests visible Claude Code Agent calls under existing permissions. Attachments or ambiguous instructions can leave delegation to Claude. Run `/autoeffort agents` to check launches and replies, including the last saved run after resuming. Always check changes and tests against every requested item.
 
 If AutoEffort rejects a launch before a worker starts, the main session can continue once no workers are active. Claude Code permissions still apply. To pick up a request that already stopped, resume its conversation, check for any active workers and run `/autoeffort agents off`. Ask Claude to inspect existing work and finish only the remaining items directly.
 

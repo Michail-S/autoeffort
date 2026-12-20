@@ -50,7 +50,7 @@ Exit Claude Code and run `claude` as usual. You can do this from any project und
 /autoeffort status
 ```
 
-On a fresh install, expect `AutoEffort 0.9.2 · On · Balanced · Agents Off`. You’re ready to work.
+On a fresh install, expect `AutoEffort 0.9.3 · On · Balanced · Agents Off`. You’re ready to work.
 
 <details>
 <summary><strong>Already cloned the repo or downloaded the source ZIP?</strong></summary>
@@ -114,10 +114,17 @@ Open `/autoeffort`. Use **↑ ↓** to move and **← →** to adjust. **Enter**
 
 ## Mixed requests
 
-With agents **Off**, the most demanding detected task sets the effort for the whole turn. With agents **Auto**, a mixed checklist can use different effort levels. Try this example with routing on.
+Agents are **Off** by default. To let AutoEffort schedule visible Claude Code **Agent** calls for mixed tasks, run these commands one at a time. The save command keeps your settings for future sessions.
 
 ```text
+/autoeffort on
 /autoeffort agents auto
+/autoeffort save
+```
+
+Preview a plan with the command below. It launches **no workers**.
+
+```text
 /autoeffort test 1. Fix a typo in the footer. 2. Correct spelling on the About page. 3. Implement a major billing feature.
 ```
 
@@ -127,12 +134,9 @@ With agents **Off**, the most demanding detected task sets the effort for the wh
 | Quick fixes | Items 1 and 2 together | Medium |
 | Complex work | Item 3 | Extra high |
 
-Auto normally keeps a single project brief together, including a website with a list of required pages. Use **In order** for shared files, **Parallel** for independent work or **With review** for a final read-only pass. [See how each mode works](docs/guide.md#agents).
+To run a task, send the actual checklist as a normal message. For clear, eligible requests, AutoEffort requests workers under Claude Code’s normal permissions. Use `/autoeffort agents` to check how many started and returned. A reply alone cannot confirm the changes. Check the files and tests.
 
-If AutoEffort rejects a worker before it starts, the main session can take over unfinished work once no workers are active. Claude Code’s permissions still apply. An upgrade cannot restart a stopped request. [Resume a stalled task](docs/guide.md#resume-a-stalled-task).
-
-> [!TIP]
-> Start with **Balanced** and agents **Off**. Switch to **Auto** if you regularly combine unrelated changes. Each worker adds context and can increase total usage. Check `/autoeffort agents` and inspect the actual changes before relying on them.
+**Auto** splits groups needing different effort levels when at least one warrants High or above. A single project brief usually stays together. Choose **In order** to delegate even one eligible group, **Parallel** for independent files or **With review** for a final read-only pass. Each worker can increase usage. [Compare modes and limits](docs/guide.md#agents) · [Resume an incomplete task](docs/guide.md#resume-a-stalled-task)
 
 ## Statistics
 
